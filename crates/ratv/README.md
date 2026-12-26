@@ -484,14 +484,18 @@ level `ERROR`. See
   the device reports no caption state. tvOS 27.3 follows the state in the
   request: a second call before the next now playing event changes nothing.
   On the Home Screen it answers and does nothing.
-- Now playing after Home: with an app of another company paused in the
-  background (tested with a live stream on tvOS 27.3, build 24K330), an
-  open connection keeps the paused item and the device sends no change. A
-  new connection gets the app with a paused player and no item, also as
-  answer to the item request, so its now playing value is empty. `refresh`
-  on the open connection gets the same answer and removes the item. When
-  the app is opened again, the device sends the item again. `refresh` while
-  the paused app is in front keeps the item.
+- Now playing after Home with a paused item (tvOS 27.3, build 24K330):
+  - Music and the Apple TV app: the item stays, `refresh` keeps it, and
+    `play` on the Home Screen plays it again.
+  - An app of another company (tested with a live stream and a recorded
+    program of one app): an open connection keeps the paused item and the
+    device sends no change. A new connection gets the app with a paused
+    player and no item, also as answer to the item request, so its now
+    playing value is empty. `refresh` on the open connection gets the same
+    answer and removes the item. `play` on the Home Screen did not start
+    the item; about 5 s later the device removed the app from now playing.
+    When the app is opened again, the device sends the item again.
+    `refresh` while the paused app is in front keeps the item.
 - Power: tvOS 27 ignores a wake that comes less than about 5 s after the
   device starts to sleep. `turn_on` waits for this when it knows when the
   sleep started. The power state is `Awake` about 5 s after the wake.
