@@ -14,11 +14,16 @@
 //! - `cnp`: Companion now playing fetch
 //! - `actions`: Companion supported actions fetch
 //! - `queue`: MRP playback queue request
+//! - `mrp_refresh`: `mrp::Client::refresh`
+//! - `refresh`: `AppleTv::refresh`
+//! - `play`, `pause`, `home`, `launch <bundle id>`: change the state on the same connection. A
+//!   second process with the same credentials makes the device close the Companion connection of
+//!   this one.
 //! - `all`: `interest`, `cnp`, `actions` and `queue`
 //! - `mark <text>`: print a mark
 //! - `quit`
 //!
-//! All commands only read state. Set `RUST_LOG=ratv=trace` to log messages.
+//! The other commands only read state. Set `RUST_LOG=ratv=trace` to log messages.
 
 #[path = "common/credentials.rs"]
 mod credentials;
@@ -29,7 +34,7 @@ use std::net::SocketAddr;
 
 use ratv::companion::Event;
 use ratv::discovery::{ScanOptions, scan};
-use ratv::{AppleTv, ClientOptions, Endpoints};
+use ratv::{AppleTv, ClientOptions, Endpoints, Key};
 use ratv_companion::message::{FetchSupportedActions, Interest, event};
 use ratv_companion::now_playing::FetchNowPlaying;
 use ratv_mrp::Envelope;
@@ -201,6 +206,12 @@ async fn command(tv: &AppleTv, line: &str, start: Instant) {
             "cnp" => companion.request(&FetchNowPlaying).await.map(|_| ()),
             "actions" => companion.request(&FetchSupportedActions).await.map(|_| ()),
             "queue" => queue(mrp, start).await,
+            "mrp_refresh" => mrp.refresh().await,
+            "refresh" => tv.refresh().await,
+            "play" => tv.play().await,
+            "pause" => tv.pause().await,
+            "home" => tv.press(Key::Home).await,
+            m if m.starts_with("launch ") => tv.launch_app(m[7..].trim()).await,
             m if m.starts_with("mark") => {
                 println!("[{:7.2}] ===== MARK {}", t(start), m[4..].trim());
                 Ok(())
