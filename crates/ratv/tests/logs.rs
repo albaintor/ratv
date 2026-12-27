@@ -588,11 +588,12 @@ mod mrp_device {
                     format!("session{{protocol=\"mrp\" id={id} addr={addr}}}")
                 );
                 assert_ne!(id, pairing_id);
-                // Connect, a send and Siri from the caller, and the end of the task.
+                // Connect, a press, a send and Siri from the caller, and the end of the task.
                 for message in [
                     "pair-verify done",
                     "device info received",
                     "connected",
+                    "press",
                     "send",
                     "command reply without a result",
                     "Siri pressed",

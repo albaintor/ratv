@@ -587,12 +587,11 @@ impl Error {
     /// the device got it.
     ///
     /// A call that sends more than one message can fail after it sent some of
-    /// them. Then only the failing message was not sent. Examples: `press`
-    /// over MRP (button down, then up; a Companion `press` queues both events
-    /// or neither), `hold`, play and pause when they try another
-    /// command or protocol after the first one failed, a Companion text
-    /// call that sent `_tiStart` to start the text session and then fails
-    /// with [`Error::NoTextField`]: it sent no `_tiC` event, and
+    /// them. Then only the failing message was not sent. Examples: `hold`
+    /// (`press` queues both events or neither), play and pause when they
+    /// try another command or protocol after the first one failed, a
+    /// Companion text call that sent `_tiStart` to start the text session
+    /// and then fails with [`Error::NoTextField`]: it sent no `_tiC` event, and
     /// `launch_app` when it sent `LaunchApp` and then fails at `_launchApp`.
     ///
     /// If the press of `press`, `hold`, `button_down`, `key_down` or Siri

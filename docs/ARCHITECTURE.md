@@ -71,9 +71,9 @@ in the README.
   - the releases that `press`, `hold`, `ButtonHold`, `KeyHold`, `tap`,
     `swipe` and each stroke of `swipe_direction` send, also when the call
     fails or its future is dropped (MRP `double_tap` uses `press`, and
-    `tap` is a `press` of Select). A Companion `press` queues its up event
-    together with its down event, both or neither: the limit is checked
-    for the down event, and the up event skips it.
+    `tap` is a `press` of Select). A `press` queues its up event together
+    with its down event, both or neither: the limit is checked for the
+    down event, and the up event skips it.
   - the release that Companion `double_tap` sends when it fails or its
     future is dropped, unless its first down event was not sent
   - the Siri release: the Siri key up and `_siriStop` over Companion, also

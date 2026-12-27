@@ -1340,10 +1340,40 @@ impl Client {
 
     /// Presses and releases a button.
     /// The device does not answer, so `Ok` only means that the message was queued.
+    /// Both events are queued together, so both are sent or neither: when it
+    /// fails, no event of the button was queued.
+    // Async like `send`.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn press(&self, button: Button) -> Result<(), Error> {
-        // The release is queued also if the future is dropped. `send` does
-        // not wait today, but may wait in a later version.
-        self.button_down(button).await?.release().await
+        let (down, up) = (button.event(true), button.event(false));
+        tracing::trace!(parent: &self.inner.span, kind = proto::SendButtonEventMessage::TYPE, "press");
+        self.log_during_siri(&down);
+        self.log_during_siri(&up);
+        // The identifiers are made before the outbox is locked.
+        let unique = [new_uuid(), new_uuid()];
+        {
+            let mut out = self.inner.shared.outbox();
+            // Checked while locked: the task clears `pending` after the link closes.
+            if !self.inner.link.is_open() {
+                return Err(Error::Closed);
+            }
+            let start = out.buf.len();
+            if start > MAX_OUTBOX {
+                return Err(Error::QueueFull);
+            }
+            for (msg, unique) in [&down, &up].into_iter().zip(&unique) {
+                let header = Header {
+                    identifier: None,
+                    unique_identifier: Some(unique.as_str()),
+                };
+                if try_encode(msg, header, datastream::MAX_MESSAGE_LEN, &mut out.buf).is_err() {
+                    out.buf.truncate(start);
+                    return Err(Error::InvalidArgument(Argument::MessageSize));
+                }
+            }
+        }
+        self.inner.shared.wake.notify_one();
+        Ok(())
     }
 
     /// Presses a button and keeps it down until the returned

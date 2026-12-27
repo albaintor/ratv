@@ -879,9 +879,9 @@ impl AppleTv {
     }
 
     /// Presses and releases a key: a down and an up event.
-    /// Over Companion, the two events are queued together, so both are sent
-    /// or neither. The up event is not held back until the down event is
-    /// answered. The call then waits for both answers. When the events
+    /// The two events are queued together, so both are sent or neither.
+    /// Over Companion, the up event is not held back until the down event is
+    /// answered, and the call then waits for both answers. When the events
     /// were not sent, it fails with an error where [`Error::is_not_sent`]
     /// is true. Else the result is the first of these that holds: the
     /// error answer to the down event,

@@ -83,7 +83,9 @@ First release, version 0.1.0.
 - A Companion `press` (`AppleTv::press`, `companion::Client::press`)
   queues the key down event and the key up event together, as the iPhone
   remote does. It does not wait for the answer to the down event before it
-  sends the up event. Both are sent or neither.
+  sends the up event. Both are sent or neither. An MRP `press`
+  (`mrp::Client::press`) also queues both events together, so a `press`
+  that fails with `Error::Closed` or `Error::QueueFull` sent no event.
 - `AppleTv::click` and `companion::Client::click`: a key as one message
   over Companion (`_hidC` with `_hBtS` 0). The device makes key down and
   key up from it, so no release is sent. Over MRP, `AppleTv::click` is a
