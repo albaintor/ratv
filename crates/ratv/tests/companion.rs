@@ -3688,6 +3688,161 @@ async fn turn_on_closed_fails_at_once() {
     log.assert_closes(1).await;
 }
 
+/// Number of Wake presses that the device got.
+fn wakes(log: &Watched<Log>) -> usize {
+    let log = log.lock().unwrap();
+    log.hid.iter().filter(|h| **h == (13, 2)).count()
+}
+
+/// Makes the device send the power state `state` and waits for the event.
+async fn power_event(client: &companion::Client, log: &Watched<Log>, state: i64) {
+    let mut events = client.events();
+    log.lock().unwrap().status_event = Some(state);
+    settle(client).await;
+    let event = tokio::time::timeout(WAIT_LIMIT, async {
+        loop {
+            if let Event::SystemStatus(state) = events.recv().await.unwrap() {
+                break state;
+            }
+        }
+    });
+    assert_ne!(event.await.unwrap(), AttentionState::Unknown);
+}
+
+/// While the device still reads asleep after the Wake of `turn_on`, Wake is
+/// pressed again every 10 s, 3 times.
+#[tokio::test(start_paused = true)]
+async fn turn_on_presses_wake_again_while_asleep() {
+    let (client, log) = connect_with(Log::default()).await;
+    power_event(&client, &log, 1).await;
+    client.turn_on().await.unwrap();
+    assert_eq!(wakes(&log), 1);
+    // 9 s, 11 s, 21 s and 31 s after the Wake of `turn_on`.
+    for (wait, count) in [(9, 1), (2, 2), (10, 3), (10, 4)] {
+        tokio::time::sleep(Duration::from_secs(wait)).await;
+        settle(&client).await;
+        assert_eq!(wakes(&log), count, "after {wait} s more");
+    }
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 4);
+    drop(client);
+    log.assert_closes(1).await;
+}
+
+/// An awake event ends the Wake presses of a `turn_on`, also when the device
+/// sleeps again right after it.
+#[tokio::test(start_paused = true)]
+async fn awake_event_ends_wake_again() {
+    let (client, log) = connect_with(Log::default()).await;
+    power_event(&client, &log, 1).await;
+    client.turn_on().await.unwrap();
+    power_event(&client, &log, 3).await;
+    power_event(&client, &log, 1).await;
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 1);
+    drop(client);
+    log.assert_closes(1).await;
+}
+
+/// A `turn_off` ends the Wake presses of an earlier `turn_on`.
+#[tokio::test(start_paused = true)]
+async fn turn_off_ends_wake_again() {
+    let (client, log) = connect_with(Log::default()).await;
+    power_event(&client, &log, 1).await;
+    client.turn_on().await.unwrap();
+    client.turn_off().await.unwrap();
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 1);
+    drop(client);
+    log.assert_closes(1).await;
+}
+
+/// A second `turn_on` ends the Wake presses of the first and starts its own.
+#[tokio::test(start_paused = true)]
+async fn turn_on_again_restarts_wake_again() {
+    let (client, log) = connect_with(Log::default()).await;
+    power_event(&client, &log, 1).await;
+    client.turn_on().await.unwrap();
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    client.turn_on().await.unwrap();
+    // 12 s after the first `turn_on`, 7 s after the second.
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 2);
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 5);
+    drop(client);
+    log.assert_closes(1).await;
+}
+
+/// An awake and an asleep event during the wait of `turn_on` are older than
+/// its Wake, so they do not end the Wake presses.
+#[tokio::test(start_paused = true)]
+async fn events_during_wait_keep_wake_again() {
+    let (client, log) = connect_with(Log::default()).await;
+    power_event(&client, &log, 1).await;
+    let events = async {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        power_event(&client, &log, 3).await;
+        power_event(&client, &log, 1).await;
+    };
+    let (result, ()) = tokio::join!(client.turn_on(), events);
+    result.unwrap();
+    assert_eq!(wakes(&log), 1);
+    tokio::time::sleep(Duration::from_secs(11)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 2);
+    drop(client);
+    log.assert_closes(1).await;
+}
+
+/// The task of the Wake presses holds no client while it waits: the
+/// connection closes when the client is dropped.
+#[tokio::test(start_paused = true)]
+async fn dropped_client_ends_wake_again() {
+    let (client, log) = connect_with(Log::default()).await;
+    power_event(&client, &log, 1).await;
+    client.turn_on().await.unwrap();
+    drop(client);
+    let start = tokio::time::Instant::now();
+    log.assert_closes(1).await;
+    let took = start.elapsed();
+    assert!(took < Duration::from_secs(1), "{took:?}");
+    assert_eq!(wakes(&log), 1);
+}
+
+/// A Wake press that the device answers with an error ends the Wake presses.
+#[tokio::test(start_paused = true)]
+async fn failed_press_ends_wake_again() {
+    let (client, log) = connect_with(Log::default()).await;
+    power_event(&client, &log, 1).await;
+    client.turn_on().await.unwrap();
+    log.lock().unwrap().error_keys = vec![(13, 1)];
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 2);
+    drop(client);
+    log.assert_closes(1).await;
+}
+
+/// Without an asleep state, `turn_on` presses Wake one time.
+#[tokio::test(start_paused = true)]
+async fn turn_on_presses_wake_once_when_not_asleep() {
+    let (client, log) = connect_with(Log::default()).await;
+    client.turn_off().await.unwrap();
+    assert_ne!(client.last_power_state(), AttentionState::Asleep);
+    client.turn_on().await.unwrap();
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    settle(&client).await;
+    assert_eq!(wakes(&log), 1);
+    drop(client);
+    log.assert_closes(1).await;
+}
+
 /// Time of `AppleTv::turn_on` after a sleep that started at `start`.
 #[cfg(feature = "mrp")]
 async fn tv_turn_on_after(tv: &ratv::AppleTv, start: tokio::time::Instant) -> Duration {

@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -58,6 +58,12 @@ const SHUTDOWN_TIMEOUT: Duration = link::CLOSE_LIMIT;
 /// tvOS 27 ignores a Wake that comes less than about 5 s after the device
 /// starts to sleep (measured: 4 s fails, 5 s works). Some margin is added.
 const WAKE_AFTER_SLEEP: Duration = Duration::from_secs(6);
+/// Time after a Wake of `turn_on` until Wake is pressed again when the device
+/// still reads asleep. On tvOS 27.3 the awake state came 5.4 s to 8.9 s after
+/// a Wake that worked, and 19.3 s one time.
+const WAKE_AGAIN_AFTER: Duration = Duration::from_secs(10);
+/// Most Wake presses that follow the Wake of one `turn_on`.
+const WAKE_AGAIN_MAX: u32 = 3;
 /// Encoded messages that are not sent yet. Checked before each push, so the
 /// outbox can be larger than this by one message. These skip it: the button
 /// releases of `press` (also the screensaver key up, and `tap`, which is a
@@ -729,6 +735,11 @@ struct Shared {
     /// the start. See
     /// [`Shared::clicked`]. `None` while it is awake.
     asleep_at: Mutex<Option<tokio::time::Instant>>,
+    /// Changes with each `turn_on`, each Sleep press or click that
+    /// succeeded, and each awake, screensaver or idle event. A change ends
+    /// the Wake presses that follow an older `turn_on`, see
+    /// [`wake_again`].
+    wake_epoch: AtomicU32,
     /// Last power state, see [`attention_code`] and [`WOKE`].
     /// [`NO_ATTENTION`] until the device says.
     attention: AtomicU8,
@@ -996,7 +1007,8 @@ impl Outbox {
 
 impl Shared {
     /// Records the power state from an event. Keeps the first time of a
-    /// sleep, so a repeated asleep event does not move it.
+    /// sleep, so a repeated asleep event does not move it. An awake,
+    /// screensaver or idle state changes `wake_epoch`.
     fn power_event(&self, state: AttentionState) {
         self.attention
             .store(attention_code(state), Ordering::Relaxed);
@@ -1009,14 +1021,18 @@ impl Shared {
                 at.get_or_insert_with(tokio::time::Instant::now);
             }
             AttentionState::Unknown => {}
-            _ => *at = None,
+            _ => {
+                *at = None;
+                self.wake_epoch.fetch_add(1, Ordering::Relaxed);
+            }
         }
     }
 
     /// Updates the sleep start after a press or a click that worked. A
     /// Sleep key stores it when none is known. A Wake key sent at `sent`,
     /// 6 s or more after the start, clears it; an earlier Wake can be
-    /// ignored by the device, so it keeps the start.
+    /// ignored by the device, so it keeps the start. A Sleep key changes
+    /// `wake_epoch`.
     fn clicked(&self, command: HidCommand, sent: tokio::time::Instant) {
         if !matches!(command, HidCommand::Sleep | HidCommand::Wake) {
             return;
@@ -1027,6 +1043,7 @@ impl Shared {
             .unwrap_or_else(PoisonError::into_inner);
         if command == HidCommand::Sleep {
             at.get_or_insert_with(tokio::time::Instant::now);
+            self.wake_epoch.fetch_add(1, Ordering::Relaxed);
         } else if at.is_some_and(|t| sent.saturating_duration_since(t) >= WAKE_AFTER_SLEEP) {
             *at = None;
         }
@@ -3309,20 +3326,44 @@ impl Client {
     /// started before this connection was made is not known. Fails at once
     /// with [`Error::Closed`] when the connection is closed.
     ///
-    /// `Ok` does not mean that the device woke. Commands sent after it work,
+    /// tvOS 27.3 sometimes ignores a Wake that comes later too, for example
+    /// when the sleep started right after a wake. So when the last power
+    /// state is asleep at the Wake, a task presses Wake again every 10 s
+    /// while the state still reads asleep, at most 3 times. It stops at an
+    /// awake, screensaver or idle event, at a Sleep press or click that
+    /// succeeded, at the next `turn_on` (also one that fails or is dropped at
+    /// its Wake), when one of its presses fails, when
+    /// the connection closes and when all clones are dropped. A sleep by
+    /// another call, for example [`hold`](Self::hold) of Sleep, does not stop
+    /// it. It needs a Tokio runtime, as the connect does.
+    ///
+    /// `Ok` does not mean that the device woke: watch
+    /// [`last_power_state`](Self::last_power_state) or
+    /// [`Event::SystemStatus`]. Commands sent after it work,
     /// also before [`power_state`](Self::power_state) returns `Awake`, which
     /// takes about 5 s.
     pub async fn turn_on(&self) -> Result<(), Error> {
         if !self.inner.link.is_open() {
             return Err(Error::Closed);
         }
-        if let Some(wait) = self.inner.shared.wake_wait() {
+        let shared = &self.inner.shared;
+        if let Some(wait) = shared.wake_wait() {
             tracing::debug!(parent: &self.inner.span, ?wait, "waiting before Wake");
             tokio::time::sleep(wait).await;
         }
+        // Taken after the wait: an event that came during the wait is older
+        // than the Wake and does not end its task.
+        let epoch = shared
+            .wake_epoch
+            .fetch_add(1, Ordering::Relaxed)
+            .wrapping_add(1);
         // The press clears the sleep start. The awake event comes later, so
         // a `turn_off` right after this starts a new sleep.
-        self.press(HidCommand::Wake).await
+        self.press(HidCommand::Wake).await?;
+        if self.last_power_state() == AttentionState::Asleep {
+            tokio::spawn(wake_again(Arc::downgrade(&self.inner), epoch));
+        }
+        Ok(())
     }
 
     /// Puts the device to sleep.
@@ -3511,6 +3552,31 @@ impl Drop for CloseOnDrop<'_> {
         let inner = self.0;
         inner.close_now(&mut inner.shared.outbox());
         inner.shared.wake.notify_one();
+    }
+}
+
+/// Presses Wake again after the Wake of a `turn_on`, see [`Client::turn_on`].
+/// `epoch` is the value of [`Shared::wake_epoch`] for that `turn_on`. Holds
+/// no client while it waits, so the connection can close.
+async fn wake_again(inner: Weak<Inner>, epoch: u32) {
+    for _ in 0..WAKE_AGAIN_MAX {
+        tokio::time::sleep(WAKE_AGAIN_AFTER).await;
+        let Some(inner) = inner.upgrade() else {
+            return;
+        };
+        let client = Client { inner };
+        let shared = &client.inner.shared;
+        if !client.inner.link.is_open()
+            || shared.wake_epoch.load(Ordering::Relaxed) != epoch
+            || client.last_power_state() != AttentionState::Asleep
+        {
+            return;
+        }
+        tracing::debug!(parent: &client.inner.span, "still asleep, Wake again");
+        if let Err(err) = client.press(HidCommand::Wake).await {
+            tracing::debug!(parent: &client.inner.span, %err, "Wake again failed");
+            return;
+        }
     }
 }
 

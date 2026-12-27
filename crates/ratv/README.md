@@ -499,6 +499,13 @@ level `ERROR`. See
 - Power: tvOS 27 ignores a wake that comes less than about 5 s after the
   device starts to sleep. `turn_on` waits for this when it knows when the
   sleep started. The power state is `Awake` about 5 s after the wake.
+  tvOS 27.3 sometimes ignores a later wake too: after a sleep that came
+  right after a wake, the device stayed asleep in one of two tries, and a
+  second Wake key 37 s later woke it. So `turn_on` presses Wake again
+  every 10 s while the power state still reads asleep, at most 3 times,
+  and does not wait for this. In 4 more tries of that case the first
+  Wake was ignored each time and an extra Wake woke the device. Wake keys
+  while the device wakes or is awake had no effect.
 - Siri over MRP: tvOS 27.2 and 27.2.1 drop the audio, so Siri does not
   answer. tvOS 26.6.1 and 27.3 answer.
 - User accounts: on tvOS 26.6.1, `switch_account` switched one time, but

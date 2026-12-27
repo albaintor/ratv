@@ -65,6 +65,10 @@ in the README.
   waits for it. Replies match by `xid` (Companion) or by identifier (MRP).
   An MRP request identifier is a random UUID. Each MRP message also has
   its own UUID as unique identifier.
+- `companion::Client::turn_on` can start a short task that presses Wake
+  again while the device still reads asleep, for at most about 30 s. It
+  owns no socket: it queues the press as a caller does. It holds no client
+  while it waits, so it does not keep the connection open.
 - The outbox has a limit of 1 MiB. Above it, calls fail with
   `Error::QueueFull`. These messages skip the limit (releases sent with
   `button` or `touch` do not):

@@ -235,6 +235,11 @@ First release, version 0.1.0.
   event, after the last awake, screensaver or idle event, or `turn_on` or
   Wake key `press` or `click` that worked 6 s or more after the start. On a closed connection,
   `turn_on` fails at once with `Error::Closed`.
+- `turn_on` presses Wake again when the device stays asleep: tvOS 27.3
+  sometimes ignores a Wake, for example when the sleep started right
+  after a wake. When the last power state is asleep at the Wake of
+  `turn_on`, Wake is pressed again every 10 s while the state still reads
+  asleep, at most 3 times. `turn_on` does not wait for this.
 - Now playing: title, artist, state, rate, position, duration, artwork,
   audio and subtitle languages, chapters, and the extra fields of the Apple
   TV app (genre, age rating, season, episode, episode title). MRP data
