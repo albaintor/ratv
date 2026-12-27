@@ -308,10 +308,11 @@ so a caller should rely on it only for those two. A caller should not use it for
 
 ### Requirement: is_not_sent covers only the failing message
 A call that sends more than one message can fail after it sent some of them; then
-`Error::is_not_sent` SHALL tell only about the failing message. Examples are `press`, `hold`,
+`Error::is_not_sent` SHALL tell only about the failing message. Examples are `hold`,
 play and pause when they try another command or protocol, and a Companion text call that sent
 `_tiStart` (see `device-services`) and then fails with `NoTextField`: it SHALL have sent no
-`_tiC` event. `double_tap` and the releases are in `keys-and-touch` and `siri-voice-input`.
+`_tiC` event. `press`, `double_tap` and the releases are in `keys-and-touch` and
+`siri-voice-input`.
 
 #### Scenario: Text call without a text field
 - **WHEN** the text session is started, no text field has focus, and `set_text` fails with `Error::NoTextField`
