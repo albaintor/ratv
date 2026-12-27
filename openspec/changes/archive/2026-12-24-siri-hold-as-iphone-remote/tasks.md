@@ -48,7 +48,7 @@ Each code task of phase 3 is followed by its tests. The tests use the fake Compa
 - [x] 4.2 `CHANGELOG.md` entries under Unreleased: the `SiriAudio` field marked **BREAKING** for `ratv-companion`; the late start error; the Siri key messages around the session; the float types of `_siriStart` and the level; the wire form of `ptt_flags`; `FetchSiriStatus` at connect; the Menu rule; `set_gain`; `SiriAsleep`; `Encoder::float32`
 - [x] 4.3 Run the verification lines of the project context
 - [x] 4.4 Test with a real Apple TV (tvOS 27.3), ask the maintainer before each run: (a) Home Screen: a Siri hold with a spoken question gets an answer, with `send` and with `push_pcm`; no stuck Siri layer; the `_hBtS` 0 click shows nothing by itself; (b) a text field in focus: the hold dictates as before (Siri AI off); (c) `ptt_flags` on and off; (d) Menu while held; (e) the device asleep: note if it wakes; (f) in a build with `sensitive-logs` at `trace`, read the `FetchSiriStatus` answer in the message log and check that the reader fits it; name the model and tvOS version in the pull request
-- [ ] 4.5 The pull request names the user report (Siri AI, tvOS 27.3 and 27.3.1) and says that this change was not tested with Siri AI on
+- [x] 4.5 `proposal.md` ("Why") names the user report (Siri AI, tvOS 27.3 and 27.3.1) and says that this change was not tested with Siri AI; `design.md` (device test) says "Not tested: Siri AI on". The work went to `main` without a pull request
 - [x] 4.6 `OPENSPEC_TELEMETRY=0 npx --yes --ignore-scripts @fission-ai/openspec@2.4.1 validate siri-hold-as-iphone-remote --strict --no-interactive` passes
 
 ## 5. `_siriEndpoint` as the iPhone remote
