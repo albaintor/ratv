@@ -19,6 +19,8 @@
 //! - `play`, `pause`, `home`, `launch <bundle id>`: change the state on the same connection. A
 //!   second process with the same credentials makes the device close the Companion connection of
 //!   this one.
+//! - `off`, `on`, `wake`, `power`: `turn_off`, `turn_on` (in a task), a press of the Wake key, and
+//!   the last known power state
 //! - `all`: `interest`, `cnp`, `actions` and `queue`
 //! - `mark <text>`: print a mark
 //! - `quit`
@@ -211,6 +213,21 @@ async fn command(tv: &AppleTv, line: &str, start: Instant) {
             "play" => tv.play().await,
             "pause" => tv.pause().await,
             "home" => tv.press(Key::Home).await,
+            "off" => tv.turn_off().await,
+            "wake" => tv.press(Key::Wake).await,
+            "on" => {
+                // In a task, so that events are printed while it waits.
+                let tv = tv.clone();
+                tokio::spawn(async move {
+                    let result = tv.turn_on().await;
+                    println!("[{:7.2}] <- turn_on returned: {result:?}", t(start));
+                });
+                Ok(())
+            }
+            "power" => {
+                println!("[{:7.2}] POWER {:?}", t(start), tv.last_power_state());
+                Ok(())
+            }
             m if m.starts_with("launch ") => tv.launch_app(m[7..].trim()).await,
             m if m.starts_with("mark") => {
                 println!("[{:7.2}] ===== MARK {}", t(start), m[4..].trim());
