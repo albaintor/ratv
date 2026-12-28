@@ -16,9 +16,11 @@
 //! - `queue`: MRP playback queue request
 //! - `mrp_refresh`: `mrp::Client::refresh`
 //! - `refresh`: `AppleTv::refresh`
-//! - `play`, `pause`, `home`, `launch <bundle id>`: change the state on the same connection. A
-//!   second process with the same credentials makes the device close the Companion connection of
-//!   this one.
+//! - `play`, `pause`, `toggle` (MRP `TogglePlayPause`), `key` (press of the Play/Pause key),
+//!   `home`, `launch <bundle id>`: change the state on the same connection. A second process with
+//!   the same credentials makes the device close the Companion connection of this one.
+//! - `pp`: `AppleTv::play_pause`. Set `PLAY_PAUSE_KEY=1` to connect with
+//!   `ClientOptions::play_pause_key_when_nothing_plays` on.
 //! - `off`, `on`, `wake`, `power`: `turn_off`, `turn_on` (in a task), a press of the Wake key, and
 //!   the last known power state
 //! - `all`: `interest`, `cnp`, `actions` and `queue`
@@ -36,6 +38,7 @@ use std::net::SocketAddr;
 
 use ratv::companion::Event;
 use ratv::discovery::{ScanOptions, scan};
+use ratv::mrp::Command;
 use ratv::{AppleTv, ClientOptions, Endpoints, Key};
 use ratv_companion::message::{FetchSupportedActions, Interest, event};
 use ratv_companion::now_playing::FetchNowPlaying;
@@ -83,12 +86,9 @@ async fn connect(
     options.targets = vec![addr];
     let devices = scan(&options).await?;
     let device = devices.first().ok_or("device not found")?;
-    Ok(AppleTv::connect(
-        &Endpoints::from(device),
-        &credentials,
-        &ClientOptions::default(),
-    )
-    .await?)
+    let mut client = ClientOptions::default();
+    client.play_pause_key_when_nothing_plays = std::env::var_os("PLAY_PAUSE_KEY").is_some();
+    Ok(AppleTv::connect(&Endpoints::from(device), &credentials, &client).await?)
 }
 
 fn t(start: Instant) -> f64 {
@@ -105,6 +105,18 @@ fn print_state(tv: &AppleTv, start: Instant) {
         np.state,
         np.title
     );
+    println!("[{:7.2}] STATE known {}", t(start), tv.now_playing_known());
+    if let Some(m) = tv.mrp() {
+        let mnp = m.now_playing().borrow().clone();
+        println!(
+            "[{:7.2}] STATE mrp now playing: app {:?}, state {:?}, title {:?}, commands {}",
+            t(start),
+            mnp.app,
+            mnp.state,
+            mnp.title,
+            mnp.commands.len()
+        );
+    }
     if let Some(c) = tv.companion() {
         let cnp = c.now_playing().borrow().clone();
         println!(
@@ -212,6 +224,9 @@ async fn command(tv: &AppleTv, line: &str, start: Instant) {
             "refresh" => tv.refresh().await,
             "play" => tv.play().await,
             "pause" => tv.pause().await,
+            "pp" => tv.play_pause().await,
+            "toggle" => mrp.command(Command::TogglePlayPause).await,
+            "key" => tv.press(Key::PlayPause).await,
             "home" => tv.press(Key::Home).await,
             "off" => tv.turn_off().await,
             "wake" => tv.press(Key::Wake).await,
