@@ -6564,10 +6564,15 @@ async fn volume_limited() {
         // Finite, but too large for f32.
         log.lock().unwrap().reply_volume = Some(1e300);
         let err = client.volume().await.unwrap_err();
+        // The error names the key of the form.
+        let key = match form {
+            MediaForm::Status => "MessageKeyVolume",
+            MediaForm::Legacy => "_vol",
+        };
         assert!(
             matches!(
                 err,
-                Error::Companion(ratv_companion::Error::InvalidField("_vol"))
+                Error::Companion(ratv_companion::Error::InvalidField(k)) if k == key
             ),
             "{form:?}: {err}"
         );

@@ -154,7 +154,7 @@ pub enum Error {
     NoAnswer(&'static str),
     /// The request was not written to the network in time, for example
     /// because the device does not read. It was removed, so it is not sent.
-    /// The Companion release of `press`, `hold`, `ButtonHold`, `KeyHold` and
+    /// The Companion release of `hold`, `ButtonHold`, `KeyHold` and
     /// `Siri::finish` is queued again, see [`Error::is_not_sent`]. After a Menu
     /// key ended the Siri session, that is only the Siri key up, not `_siriStop`.
     /// Over Companion, `Siri::send`, `push_pcm` and `finish` also return it
@@ -599,7 +599,7 @@ impl Error {
     /// of Select, so this holds for it too. For touch, the release is the
     /// finger lift of Companion `swipe` and of each stroke of
     /// `swipe_direction`: it is not sent when the press of that swipe or
-    /// stroke was not sent. The Companion release of `press`, `hold`, `ButtonHold`,
+    /// stroke was not sent. The Companion release of `hold`, `ButtonHold`,
     /// `KeyHold` and `Siri::finish` that fails with [`Error::SendTimeout`] is
     /// still sent later, without a time limit, unless the connection closes
     /// first. So the device does not keep the button or Siri held. The

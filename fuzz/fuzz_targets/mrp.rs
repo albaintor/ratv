@@ -14,7 +14,7 @@ use ratv_mrp::{
     try_encode_with_path,
 };
 
-/// Largest kept client or player message.
+/// Largest kept client or player message: `MAX_KEPT_LEN` of `ratv_mrp`, which is not public.
 const MAX_KEPT_LEN: usize = 4096;
 
 /// Encodes `msg` and reads it back.

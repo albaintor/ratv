@@ -1846,7 +1846,9 @@ impl AppleTv {
     ///
     /// Reads the caption state from the Companion now playing value, not
     /// from [`now_playing`](Self::now_playing), and fails with
-    /// [`Error::CaptionsUnknown`] when the device did not report one. See
+    /// [`Error::CaptionsUnknown`] when the device did not report one. A
+    /// device with a source version below 600.20 gets media control
+    /// command 13, and the state is not read. See
     /// [`companion::Client::toggle_captions`]. The subtitle calls, for
     /// example [`disable_subtitles`](Self::disable_subtitles), use MRP and
     /// can differ per app.

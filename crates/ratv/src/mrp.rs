@@ -814,8 +814,8 @@ enum Answer {
 impl Client {
     /// Connects to the AirPlay service at `addr` and starts an MRP session.
     /// The device info of the client has the values that the media remote
-    /// service of iOS sends, with the name and the identifier from
-    /// `options`.
+    /// service of iOS sends, with the name, the identifier and the iOS
+    /// build from `options`.
     /// Fails with [`Error::InvalidArgument`] if `options` has a time limit of zero.
     /// If this future is dropped before it ends, the open connections close at
     /// once, without TEARDOWN.
@@ -1353,7 +1353,7 @@ impl Client {
         let unique = [new_uuid(), new_uuid()];
         {
             let mut out = self.inner.shared.outbox();
-            // Checked while locked: the task clears `pending` after the link closes.
+            // Nothing is queued on a closed link.
             if !self.inner.link.is_open() {
                 return Err(Error::Closed);
             }
@@ -1923,10 +1923,11 @@ impl State {
             return false;
         }
         self.path_version = Some(version);
-        self.path = self
-            .now_playing
-            .active_player()
-            .and_then(|player| PlayerPathBytes::new(name, *identifier, player));
+        let player = self.now_playing.active_player();
+        self.path = player.and_then(|player| PlayerPathBytes::new(name, *identifier, player));
+        if player.is_some() && self.path.is_none() {
+            tracing::debug!("player path too large, not sent");
+        }
         shared.set_player_path(self.path.clone());
         true
     }

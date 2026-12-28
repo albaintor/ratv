@@ -19,6 +19,9 @@ First release, version 0.1.0.
   on their own. `is_open` and `connect_error` give the state of one
   protocol. `is_connected` is true until one of the connected protocols
   closes.
+- The crate root exports the Companion types that `AppleTv` returns:
+  `Account`, `App`, `AppDetails`, `AttentionState`, `MediaControlFlags` and
+  `TextField`. They are also in `ratv::companion`.
 - Sans-IO protocol crates: `ratv-codec`, `ratv-hap`, `ratv-companion`,
   `ratv-airplay`, `ratv-mrp`, `ratv-discovery`.
 - Features `companion`, `mrp` and `discovery` (on by default), `opus` and
@@ -237,8 +240,8 @@ First release, version 0.1.0.
   tvOS 27 ignores an earlier wake. The sleep start is the first `turn_off`
   or Companion `press` or `click` of the Sleep key that worked, or asleep
   event, after the last awake, screensaver or idle event, or `turn_on` or
-  Wake key `press` or `click` that worked 6 s or more after the start. On a closed connection,
-  `turn_on` fails at once with `Error::Closed`.
+  Wake key `press` or `click` that worked 6 s or more after the start. On a
+  closed connection, `turn_on` fails at once with `Error::Closed`.
 - `turn_on` presses Wake again when the device stays asleep: tvOS 27.3
   sometimes ignores a Wake, for example when the sleep started right
   after a wake. When the last power state is asleep at the Wake of
@@ -453,7 +456,8 @@ First release, version 0.1.0.
   - The device info of the client has the values that iOS sends: the
     bundle id `com.apple.mediaremoted`, no bundle version, 139 as the
     last supported message type, no `supportsExtendedMotion`, shared
-    queue version 3, and the system apps `com.apple.Music`, `com.apple.podcasts` and `com.apple.iBooks`.
+    queue version 3, and the system apps `com.apple.Music`,
+    `com.apple.podcasts` and `com.apple.iBooks`.
   - The updates request asks for no artwork updates and no keyboard
     updates. `NowPlaying::artwork_id` and `artwork` work as they did. A
     receiver of `mrp::Client::messages` can get fewer messages: the

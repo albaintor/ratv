@@ -1730,7 +1730,8 @@ impl Client {
     /// - [`Error::NoAnswer`] without an answer at the deadline.
     /// - [`Error::SendTimeout`] when the request was still in the outbox at the deadline; it is
     ///   removed.
-    /// - [`Error::Disconnected`] when the connection closed during the wait.
+    /// - [`Error::Disconnected`] when the connection closed during the wait, also when the request
+    ///   was still in the outbox (a plain request then fails with [`Error::Closed`]).
     ///
     /// `None` when a newer `_tiStart` finished before this call read the
     /// result: the caller starts again.
@@ -2816,13 +2817,20 @@ impl Client {
     /// `MessageKeyVolume` or in `_vol`.
     pub async fn volume(&self) -> Result<f32, Error> {
         let reply = self.media_request(MediaControl::GetVolume).await?;
-        let volume = message::volume_response(&Message::decode(&reply)?)?;
+        let msg = Message::decode(&reply)?;
+        let volume = message::volume_response(&msg)?;
         // Volume is 0.0 to 1.0, so f32 is exact enough.
         #[allow(clippy::cast_possible_truncation)]
         let volume = volume as f32;
         // A finite f64 can be too large for f32.
         if !volume.is_finite() {
-            return Err(ratv_companion::Error::InvalidField("_vol").into());
+            // The key that `volume_response` read.
+            let key = if msg.field("MessageKeyVolume").is_some() {
+                "MessageKeyVolume"
+            } else {
+                "_vol"
+            };
+            return Err(ratv_companion::Error::InvalidField(key).into());
         }
         // `+ 0.0` turns -0.0 into 0.0.
         Ok(volume.clamp(0.0, 1.0) + 0.0)
@@ -2999,11 +3007,7 @@ impl Client {
         if self.inner.shared.media_form.load(Ordering::Relaxed) == FORM_STATUS {
             self.queue_media_fetch()?;
         } else {
-            self.send_event(&Interest {
-                register: &[event::MEDIA_CONTROL],
-                deregister: &[],
-            })
-            .await?;
+            self.register(event::MEDIA_CONTROL)?;
         }
         let result = match self.inner.shared.refresh_probe.load(Ordering::Relaxed) {
             PROBE_NOW_PLAYING => self.request(&FetchNowPlaying).await.map(drop),

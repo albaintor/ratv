@@ -1,4 +1,4 @@
-//! MRP `SET_STATE` encode, decode and now-playing update.
+//! MRP `SET_STATE` encode, decode and now-playing update, and a command as the client sends it.
 
 #![allow(clippy::unwrap_used)]
 
@@ -7,10 +7,19 @@ use std::hint::black_box;
 use bytes::BytesMut;
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use ratv_mrp::proto::{
-    CommandInfo, ContentItem, ContentItemMetadata, NowPlayingClient, NowPlayingInfo, PlaybackQueue,
-    PlayerPath, SetNowPlayingClientMessage, SetStateMessage, SupportedCommands,
+    Command, CommandInfo, ContentItem, ContentItemMetadata, NowPlayingClient, NowPlayingInfo,
+    PlaybackQueue, PlayerPath, SetNowPlayingClientMessage, SetStateMessage, SupportedCommands,
 };
-use ratv_mrp::{Header, NowPlayingState, PlaybackState, encode, frames};
+use ratv_mrp::{
+    Header, NowPlayingState, PlaybackState, PlayerPathBytes, encode, frames, messages,
+    try_encode_with_path,
+};
+
+/// A header with both fields, as each request has.
+const BOTH: Header<'static> = Header {
+    identifier: Some("1A1A1A1A-1A1A-1A1A-1A1A-1A1A1A1A1A1A"),
+    unique_identifier: Some("2B2B2B2B-2B2B-2B2B-2B2B-2B2B2B2B2B2B"),
+};
 
 fn path() -> PlayerPath {
     PlayerPath {
@@ -107,6 +116,35 @@ fn mrp(c: &mut Criterion) {
             },
             criterion::BatchSize::SmallInput,
         );
+    });
+    g.finish();
+
+    // A command with both header fields and the player path, and the read of its identifier.
+    let mut state = NowPlayingState::new();
+    state.apply(&client).unwrap();
+    let path = PlayerPathBytes::new("TV", 1, state.active_player().unwrap()).unwrap();
+    let mut play = messages::command(Command::Play);
+    messages::resolve_command(&mut play, "3C3C3C3C-3C3C-3C3C-3C3C-3C3C3C3C3C3C");
+    out.clear();
+    try_encode_with_path(&play, BOTH, Some(&path), usize::MAX, &mut out).unwrap();
+    let command = frames(out.clone().freeze()).next().unwrap().unwrap();
+
+    let mut g = c.benchmark_group("mrp_command");
+    g.throughput(Throughput::Bytes(out.len() as u64));
+    g.bench_function("encode_command_with_path", |b| {
+        b.iter(|| {
+            out.clear();
+            try_encode_with_path(
+                black_box(&play),
+                BOTH,
+                Some(black_box(&path)),
+                usize::MAX,
+                &mut out,
+            )
+        });
+    });
+    g.bench_function("identifier_uuid", |b| {
+        b.iter(|| black_box(&command).identifier_uuid());
     });
     g.finish();
 }

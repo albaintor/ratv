@@ -572,11 +572,14 @@ pub fn media_control_status(msg: &Message<'_>) -> Option<MediaControlFlags> {
 /// device sends 0.0 to 1.0; the value is not limited here. A value that is
 /// missing or not finite is an error.
 pub fn volume_response(msg: &Message<'_>) -> Result<f64, Error> {
-    msg.field("MessageKeyVolume")
-        .or_else(|| msg.field("_vol"))
+    let (key, value) = msg.field("MessageKeyVolume").map_or_else(
+        || ("_vol", msg.field("_vol")),
+        |value| ("MessageKeyVolume", Some(value)),
+    );
+    value
         .and_then(Value::as_f64)
         .filter(|v| v.is_finite())
-        .ok_or(Error::InvalidField("_vol"))
+        .ok_or(Error::InvalidField(key))
 }
 
 /// Supported media controls: `_mcF` of the `_iMC` event, or
@@ -2073,10 +2076,12 @@ mod tests {
         assert_eq!(read(&both).unwrap(), 0.5);
         // `_vol` is not tried when `MessageKeyVolume` is there.
         let bad = read(&[("MessageKeyVolume", f64::NAN), ("_vol", 0.25)]);
-        assert_eq!(bad, Err(Error::InvalidField("_vol")));
+        assert_eq!(bad, Err(Error::InvalidField("MessageKeyVolume")));
         // Not limited.
         assert_eq!(read(&[("MessageKeyVolume", 1.5)]).unwrap(), 1.5);
         assert_eq!(read(&[]), Err(Error::InvalidField("_vol")));
+        let bad = read(&[("_vol", f64::NAN)]);
+        assert_eq!(bad, Err(Error::InvalidField("_vol")));
     }
 
     #[test]
