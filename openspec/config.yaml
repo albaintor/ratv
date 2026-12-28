@@ -53,10 +53,11 @@ context: |
   `OPENSPEC_TELEMETRY=0 npx --yes --ignore-scripts @fission-ai/openspec@2.4.1 validate
   --specs --strict --no-interactive`;
   `OPENSPEC_TELEMETRY=0 npx --yes --ignore-scripts @fission-ai/openspec@2.4.1 schema validate
-  spec-driven-with-adr` and `python3 tools/openspec-version.py`. Pull requests
-  that change dependencies or crates also run `cargo deny --locked check`, `cargo deny
-  --manifest-path fuzz/Cargo.toml --locked check`, `cargo audit`, `cargo audit --file fuzz/Cargo.lock` and `cargo publish
-  --workspace --dry-run --locked`. CONTRIBUTING.md has the commands to copy. Behavior is verified
+  spec-driven-with-adr`, `python3 tools/openspec-version.py` and `RUSTFLAGS= cargo publish
+  --workspace --dry-run --locked`. Pull requests that change dependencies or crates also run
+  `cargo deny --locked check`, `cargo deny --manifest-path fuzz/Cargo.toml --locked check`,
+  `cargo audit` and `cargo audit --file fuzz/Cargo.lock`. CONTRIBUTING.md has the commands to
+  copy. Behavior is verified
   with unit tests and with tests against the fake devices in `crates/ratv/tests`; CI never needs
   a real Apple TV.
 

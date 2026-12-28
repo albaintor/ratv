@@ -1,16 +1,9 @@
 name: Release
 
-# Only a pushed version tag, for example v1.2.3, publishes. Pull requests run a dry run.
+# Only a pushed version tag, for example v1.2.3, publishes. CI runs the publish dry run.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'README.md'
-      - '.github/workflows/release.yml'
 
 permissions:
   contents: read
@@ -27,37 +20,13 @@ defaults:
 # GitHub keeps only one waiting run per group and cancels an older waiting run.
 # So push one tag at a time, and run a canceled tag run again.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.event.pull_request.number) || 'release-publish' }}
+  group: release-publish
   # Never stop a run that publishes.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
-  dry-run:
-    name: Publish dry run
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    # A step that hangs fails the job at this limit, not at the 6 hour
-    # default.
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Rust
-        run: rustup update stable && rustup default stable
-
-      # With --workspace, cargo packages the crates in dependency order and uses
-      # the packaged workspace crates for the build check. So a crate builds
-      # against the new version of its workspace dependencies, also when that
-      # version is not on crates.io yet. Crates with `publish = false` are skipped.
-      - name: Dry run
-        run: cargo publish --workspace --dry-run --locked
-
   check:
     name: Check version, changelog and build
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -145,7 +114,7 @@ jobs:
             exit 1
           fi
 
-      # Packages and builds the crates like the PR dry run, without a token.
+      # Packages and builds the crates like the dry run of CI, without a token.
       # The publish job does not build.
       - name: Publish dry run
         run: cargo publish --workspace --dry-run --locked

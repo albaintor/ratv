@@ -265,6 +265,31 @@ jobs:
           cargo llvm-cov --locked --workspace --all-features --summary-only
           --ignore-filename-regex '(generated\.rs|tools/)' --fail-under-lines 90
 
+  publish:
+    name: Publish dry run
+    runs-on: ubuntu-latest
+    # A step that hangs fails the job at this limit, not at the 6 hour
+    # default.
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup update stable && rustup default stable
+
+      # With --workspace, cargo packages the crates in dependency order and uses
+      # the packaged workspace crates for the build check. So a crate builds
+      # against the new version of its workspace dependencies, also when that
+      # version is not on crates.io yet. Crates with `publish = false` are skipped.
+      # The same flags as the release: no `-D warnings`.
+      - name: Dry run
+        run: cargo publish --workspace --dry-run --locked
+        env:
+          RUSTFLAGS: ""
+
   openspec:
     name: OpenSpec
     runs-on: ubuntu-latest
@@ -289,7 +314,7 @@ jobs:
 
       # The version is pinned, see openspec/README.md. Install scripts of the
       # packages do not run.
-      - name: Validate the open changes and the living specs
+      - name: Validate the open changes, the living specs and the schema
         env:
           # No usage statistics are sent from CI.
           OPENSPEC_TELEMETRY: "0"

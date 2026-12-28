@@ -62,7 +62,8 @@ behavior change reviewable next to the code.
   request passes the checks CI runs: `cargo fmt --all --check`, the comment wrap check
   (`tools/fmt-comments.sh --check`), clippy, the tests and the docs over the feature sets, the
   build with the minimum supported Rust version, the embedded build, the docs as docs.rs builds
-  them, the fuzz crate checks, the generated MRP code check, the coverage limit, and
+  them, the fuzz crate checks, the generated MRP code check, the coverage limit, the publish dry
+  run, and
   `OPENSPEC_TELEMETRY=0 npx --yes --ignore-scripts @fission-ai/openspec@2.4.1 validate --changes
   --strict --no-interactive`, the same with `--specs`, the same tool with `schema validate
   spec-driven-with-adr`, and `python3 tools/openspec-version.py`
