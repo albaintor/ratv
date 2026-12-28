@@ -150,9 +150,15 @@ mod tests {
 
     #[tokio::test]
     async fn connect_to_a_closed_port_gives_an_io_error() {
+        // The local port of an open connection: nothing listens on it, and
+        // no listener can get it during the test.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        drop(listener);
+        let open = connect(listener.local_addr().unwrap(), crate::WAIT_LIMIT)
+            .await
+            .unwrap();
+        let accept = tokio::time::timeout(crate::WAIT_LIMIT, listener.accept());
+        let _device = accept.await.unwrap().unwrap();
+        let addr = open.local_addr().unwrap();
         // Windows tries a refused connect again for about 2 s. This limit is
         // longer.
         let error = connect(addr, crate::WAIT_LIMIT).await.unwrap_err();

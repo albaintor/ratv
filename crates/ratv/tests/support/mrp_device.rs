@@ -265,8 +265,35 @@ async fn start_faulty_device(fault: Fault) -> Device {
     let control = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = control.local_addr().unwrap().port();
     let log = Fake::default();
-    tokio::spawn(serve(control, vec![(log.clone(), fault)]));
+    spawn_fake(&log, serve(control, vec![(log.clone(), fault)]));
     Device { port, log }
+}
+
+/// A loopback port that refuses each connect. It is the local port of an
+/// open connection: nothing listens on it, and no listener can get it while
+/// this value lives. Keep the value until the end of the test.
+struct RefusedPort {
+    addr: std::net::SocketAddr,
+    _connection: (TcpStream, TcpStream),
+}
+
+impl RefusedPort {
+    async fn new() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let connect = TcpStream::connect(listener.local_addr().unwrap());
+        let client = tokio::time::timeout(WAIT_LIMIT, connect)
+            .await
+            .unwrap()
+            .unwrap();
+        let (device, _) = tokio::time::timeout(WAIT_LIMIT, listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        Self {
+            addr: client.local_addr().unwrap(),
+            _connection: (client, device),
+        }
+    }
 }
 
 /// Accepts a control connection on `listener` for each entry of `devices`,
@@ -275,7 +302,7 @@ async fn start_faulty_device(fault: Fault) -> Device {
 async fn serve(listener: TcpListener, devices: Vec<(Arc<Watched<Log>>, Fault)>) {
     for (log, fault) in devices {
         let (s, _) = listener.accept().await.unwrap();
-        tokio::spawn(run_device(s, log, fault));
+        spawn_fake(&log, run_device(s, log.clone(), fault));
     }
 }
 
@@ -290,6 +317,16 @@ fn controller() -> PairedController {
     }
 }
 
+/// A socket for the events or the data stream, bound to a free loopback
+/// port.
+fn bound_socket() -> tokio::net::TcpSocket {
+    // A small receive buffer, so writes wait soon when the device does not read.
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(16 * 1024).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    socket
+}
+
 /// Runs the fake device on the control connection `s`.
 async fn run_device(mut s: TcpStream, log: Arc<Watched<Log>>, fault: Fault) {
     let mut ch = Channel::new();
@@ -301,6 +338,8 @@ async fn run_device(mut s: TcpStream, log: Arc<Watched<Log>>, fault: Fault) {
         [0x55; 32],
     );
     let mut secret: Option<SharedSecret> = None;
+    // The data port of `Fault::DataPort`: refused while the task runs.
+    let mut refused_data = None;
 
     let eof = loop {
         let req = match try_read_msg(&mut s, &mut ch).await {
@@ -320,12 +359,8 @@ async fn run_device(mut s: TcpStream, log: Arc<Watched<Log>>, fault: Fault) {
             ("SETUP", _) => {
                 let body = bplist::decode(&req.body()).unwrap().into_owned();
                 let sec = secret.clone().unwrap();
-                // A small receive buffer, so writes wait soon when the device does not read.
-                let socket = tokio::net::TcpSocket::new_v4().unwrap();
-                socket.set_recv_buffer_size(16 * 1024).unwrap();
-                socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-                let listener = socket.listen(8).unwrap();
-                let port = i64::from(listener.local_addr().unwrap().port());
+                let socket = bound_socket();
+                let port = i64::from(socket.local_addr().unwrap().port());
                 if body.get("isRemoteControlOnly").is_some() {
                     let text = |k: &str| body.get(k).and_then(Value::as_str).unwrap().to_owned();
                     log.lock()
@@ -333,7 +368,8 @@ async fn run_device(mut s: TcpStream, log: Arc<Watched<Log>>, fault: Fault) {
                         .device_ids
                         .push((text("deviceID"), text("macAddress")));
                     let resp = Value::Dict(vec![("eventPort".into(), Value::Int(port))]).encode();
-                    tokio::spawn(event_channel(listener, sec, log.clone()));
+                    let listener = socket.listen(8).unwrap();
+                    spawn_fake(&log, event_channel(listener, sec, log.clone()));
                     reply(&mut s, &mut ch, &req, &resp).await;
                 } else {
                     let stream = &body.get("streams").and_then(Value::as_array).unwrap()[0];
@@ -342,6 +378,10 @@ async fn run_device(mut s: TcpStream, log: Arc<Watched<Log>>, fault: Fault) {
                         .and_then(Value::as_i64)
                         .unwrap()
                         .cast_unsigned();
+                    if matches!(fault, Fault::DataPort) {
+                        refused_data = Some(RefusedPort::new().await);
+                    }
+                    let port = refused_data.as_ref().map_or(port, |r| i64::from(r.addr.port()));
                     let resp = Value::Dict(vec![(
                         "streams".into(),
                         Value::Array(vec![Value::Dict(vec![
@@ -351,16 +391,18 @@ async fn run_device(mut s: TcpStream, log: Arc<Watched<Log>>, fault: Fault) {
                     )])
                     .encode();
                     match fault {
-                        Fault::DataPort => drop(listener),
+                        Fault::DataPort => {}
                         Fault::Record => continue,
                         Fault::DeviceInfo => {
-                            tokio::spawn(silent_data_stream(listener, log.clone()));
+                            let listener = socket.listen(8).unwrap();
+                            spawn_fake(&log, silent_data_stream(listener, log.clone()));
                         }
                         Fault::None
                         | Fault::DropData
                         | Fault::NoFeedback
                         | Fault::CloseAtDeviceInfo => {
-                            tokio::spawn(data_stream(listener, sec, seed, log.clone(), fault));
+                            let listener = socket.listen(8).unwrap();
+                            spawn_fake(&log, data_stream(listener, sec, seed, log.clone(), fault));
                         }
                     }
                     reply(&mut s, &mut ch, &req, &resp).await;

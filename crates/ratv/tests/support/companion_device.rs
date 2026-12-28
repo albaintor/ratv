@@ -1560,9 +1560,8 @@ fn empty(e: &mut Encoder<'_>) {
 /// Fake device side of a session: pair-verify, then answers requests. Notes
 /// each message of the client in [`Log::seen`], and sends
 /// [`Log::device_requests`], [`Log::text_events`], [`Log::media_events`],
-/// [`Log::captions_events`] and released held answers when the test asks for them. Counts the close of
-/// the client in
-/// [`Log::closes`].
+/// [`Log::captions_events`] and released held answers when the test asks for
+/// them. Counts the close of the client in [`Log::closes`].
 #[allow(clippy::too_many_lines)]
 async fn device_session(
     mut s: impl DeviceIo,
@@ -1585,7 +1584,8 @@ async fn device_session(
     let mut session_gone = false;
     // Text input state of the session.
     let mut text = TextState::default();
-    // tvOS 26 ignores `Fetch*` requests until a TV Remote session is started.
+    // tvOS 26 ignores `FetchAttentionState`, `FetchSiriStatus` and
+    // `FetchLaunchableApplicationsEvent` until a TV Remote session is started.
     let mut tv_remote = false;
     // `_x` of a `_siriStart` that is answered when the Siri key up arrives.
     let mut held_start = None;
@@ -2641,12 +2641,12 @@ async fn hid_command(
 
 /// Answer to a media command in `form`: `_mcc` with `_skpS` and `_vol`, or
 /// `MediaControlCommand` with `MessageKeySkipSeconds` and `MessageKeyVolume`.
-/// Logs the command; for command 5 it logs only the form. For command 13 it also logs the
-/// setting in [`Log::caption_settings`], and answers with the no-handler error with
-/// [`Log::caption_command_error`]. The volume of
-/// command 5 is a 64-bit float in the legacy
-/// form. In the status form it is a 32-bit float, as a real device sends it,
-/// or a 64-bit float when the value is too large for a 32-bit float.
+/// Logs the command; for command 5 it logs only the form. For command 13 it
+/// also logs the setting in [`Log::caption_settings`], and answers with the
+/// no-handler error with [`Log::caption_command_error`]. The volume of command
+/// 5 is a 64-bit float in the legacy form. In the status form it is a 32-bit
+/// float, as a real device sends it, or a 64-bit float when the value is too
+/// large for a 32-bit float.
 fn media_control(log: &Watched<Log>, msg: &Message<'_>, xid: u32, form: MediaForm) -> Vec<u8> {
     let (command, skip, volume) = match form {
         MediaForm::Status => ("MediaControlCommand", "MessageKeySkipSeconds", "MessageKeyVolume"),
@@ -2763,9 +2763,13 @@ fn options() -> ClientOptions {
 async fn listen(controller: PairedController, log: Arc<Watched<Log>>) -> std::net::SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move {
+    let device_log = log.clone();
+    spawn_fake(&log, async move {
         while let Ok((tcp, _)) = listener.accept().await {
-            tokio::spawn(device_session(tcp, controller.clone(), log.clone()));
+            spawn_fake(
+                &device_log,
+                device_session(tcp, controller.clone(), device_log.clone()),
+            );
         }
     });
     addr

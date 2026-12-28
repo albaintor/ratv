@@ -500,7 +500,7 @@ mod mrp_device {
                     });
                     let (client_io, device_io) = tokio::io::duplex(8192);
                     let device = companion_fake::device_session(device_io, controller, log.clone());
-                    tokio::spawn(device);
+                    companion_fake::spawn_fake(&log, device);
                     let options = companion_fake::options();
                     let client = companion::Client::connect_stream(client_io, &creds, &options)
                         .await
@@ -540,7 +540,8 @@ mod mrp_device {
                 let (logs, _guard) = LogBuffer::capture();
                 let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
                 let pair_addr = listener.local_addr().unwrap();
-                tokio::spawn(mrp_fake::pair_device(listener));
+                let pair_log = mrp_fake::Fake::default();
+                mrp_fake::spawn_fake(&pair_log, mrp_fake::pair_device(listener));
                 let paired = mrp::pair(pair_addr, &mrp::PairOptions::default())
                     .await
                     .unwrap()
@@ -616,9 +617,8 @@ mod mrp_device {
                 let comp_log = companion_fake::Fake::default();
                 let comp_addr =
                     companion_fake::listen(mrp_fake::controller(), comp_log.clone()).await;
-                let closed = TcpListener::bind("127.0.0.1:0").await.unwrap();
-                let closed_addr = closed.local_addr().unwrap();
-                drop(closed);
+                let closed = mrp_fake::RefusedPort::new().await;
+                let closed_addr = closed.addr;
                 let credentials = mrp_fake::credentials();
                 let options = mrp_fake::options();
                 let first = Endpoints::new(Some(comp_addr), Some(closed_addr));

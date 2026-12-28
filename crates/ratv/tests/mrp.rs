@@ -1753,9 +1753,8 @@ async fn wrong_credentials_fail() {
 
 #[tokio::test]
 async fn connection_refused() {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    drop(listener);
+    let refused = RefusedPort::new().await;
+    let addr = refused.addr;
     // Windows tries a refused connect again for about 2 s. The limit of
     // `options` is well above that.
     let result = Client::connect(addr, &credentials(), &options()).await;
@@ -1799,7 +1798,7 @@ async fn stalled_connect_starts_again() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let log = Fake::default();
-    tokio::spawn({
+    spawn_fake(&log, {
         let log = log.clone();
         async move {
             // The first connection gets no answer.
@@ -1833,7 +1832,7 @@ async fn stalled_setup_starts_again() {
         (first.clone(), Fault::DeviceInfo),
         (second.clone(), Fault::None),
     ];
-    tokio::spawn(serve(listener, devices));
+    spawn_fake(&first, serve(listener, devices));
     let mut options = options();
     options.stall_timeout = Some(Duration::from_millis(200));
     let client = Client::connect(addr, &credentials(), &options)
@@ -1856,7 +1855,7 @@ async fn stalled_record_starts_again() {
         (first.clone(), Fault::Record),
         (second.clone(), Fault::None),
     ];
-    tokio::spawn(serve(listener, devices));
+    spawn_fake(&first, serve(listener, devices));
     let mut options = options();
     options.stall_timeout = Some(Duration::from_millis(200));
     let client = Client::connect(addr, &credentials(), &options)
@@ -1875,9 +1874,8 @@ async fn stalled_record_starts_again() {
 async fn apple_tv_connects_missing_protocol() {
     use ratv::{AppleTv, Endpoints, Key, Protocol};
 
-    let refused = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let companion = refused.local_addr().unwrap();
-    drop(refused);
+    let refused = RefusedPort::new().await;
+    let companion = refused.addr;
     let first = start_device().await;
     let mut endpoints = Endpoints::new(
         Some(companion),
@@ -1954,9 +1952,8 @@ async fn apple_tv_connects_missing_protocol() {
 async fn rewind_end_after_failed_skip() {
     use ratv::{AppleTv, Endpoints};
 
-    let refused = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let companion = refused.local_addr().unwrap();
-    drop(refused);
+    let refused = RefusedPort::new().await;
+    let companion = refused.addr;
     let endpoints = |device: &Device| {
         Endpoints::new(
             Some(companion),
@@ -2244,9 +2241,8 @@ async fn apple_tv_falls_back_to_mrp() {
     use ratv::{AppleTv, Endpoints, Key};
 
     let device = start_device().await;
-    let refused = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let companion = refused.local_addr().unwrap();
-    drop(refused);
+    let refused = RefusedPort::new().await;
+    let companion = refused.addr;
     let endpoints = Endpoints::new(
         Some(companion),
         Some(format!("127.0.0.1:{}", device.port).parse().unwrap()),
@@ -2312,9 +2308,8 @@ async fn apple_tv_falls_back_to_mrp() {
 async fn apple_tv_fails_when_nothing_connects() {
     use ratv::{AppleTv, Endpoints};
 
-    let refused = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = refused.local_addr().unwrap();
-    drop(refused);
+    let refused = RefusedPort::new().await;
+    let addr = refused.addr;
     let endpoints = Endpoints::new(Some(addr), Some(addr));
     // Windows tries a refused connect again for about 2 s. The limit of
     // `options` is well above that.
@@ -2367,7 +2362,8 @@ async fn pairing() {
 async fn pairing_with_wrong_pin_fails() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(pair_device(listener));
+    let log = Fake::default();
+    spawn_fake(&log, pair_device(listener));
     let prompt = mrp::pair(addr, &PairOptions::default()).await.unwrap();
     let err = prompt.finish("0000").await.unwrap_err();
     assert!(
@@ -3997,6 +3993,63 @@ async fn artwork_id_and_image_without_artwork_updates() {
     device.log.assert_closes(3).await;
     let updates = device.log.lock().unwrap().updates.clone().unwrap();
     assert_eq!(updates.artwork_updates, Some(false));
+}
+
+/// `press` writes both events into the outbox, so it allocates nothing. The
+/// counter is per thread, and it counts only while the press is polled.
+#[tokio::test]
+async fn press_allocations() {
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    use allocation_counter::measure;
+
+    const SELECT: [(u32, u32, bool); 2] = [(1, 0x89, true), (1, 0x89, false)];
+    const MENU: [(u32, u32, bool); 2] = [(1, 0x86, true), (1, 0x86, false)];
+
+    let device = start_device().await;
+    let client = connect_to(&device).await;
+    // The first presses size the outbox.
+    for presses in 1..=3 {
+        client.press(Button::Select).await.unwrap();
+        device.log.wait(|l| l.buttons.len() >= 2 * presses).await;
+    }
+    assert_eq!(device.log.lock().unwrap().buttons, [SELECT; 3].concat());
+
+    for presses in 4..=50 {
+        let (button, events) = if presses % 2 == 0 {
+            (Button::Menu, MENU)
+        } else {
+            (Button::Select, SELECT)
+        };
+        let info = measure(|| {
+            let press = pin!(client.press(button));
+            // Nothing waits: both events go to the outbox at once.
+            let poll = press.poll(&mut Context::from_waker(Waker::noop()));
+            assert!(matches!(poll, Poll::Ready(Ok(()))));
+        });
+        assert_eq!(info.count_total, 0, "press allocated {info:?}");
+        // The device got the two events of this press, down then up. The
+        // wait keeps the outbox from filling.
+        device.log.wait(|l| l.buttons.len() >= 2 * presses).await;
+        let log = device.log.lock().unwrap();
+        assert_eq!(log.buttons.len(), 2 * presses);
+        assert_eq!(log.buttons[2 * presses - 2..], events);
+    }
+    client.close().await.unwrap();
+    device.log.assert_closes(3).await;
+}
+
+/// A panic in a task of the fake device fails the test when its `Fake` is
+/// dropped.
+#[tokio::test]
+#[should_panic(expected = "a task of the fake device panicked")]
+async fn fake_task_panic_fails_the_test() {
+    let log = Fake::default();
+    let task = spawn_fake(&log, async { panic!("planned panic of the fake task") });
+    let result = tokio::time::timeout(WAIT_LIMIT, task).await.unwrap();
+    assert!(result.unwrap_err().is_panic());
+    drop(log);
 }
 
 /// A command allocates the same with and without an active app: the player

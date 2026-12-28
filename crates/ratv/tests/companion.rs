@@ -44,7 +44,8 @@ async fn pairing_skips_other_frames() {
 #[tokio::test]
 async fn invalid_pairing_reply_shows_frame() {
     let (client, mut device) = tokio::io::duplex(8192);
-    tokio::spawn(async move {
+    let log = Fake::default();
+    spawn_fake(&log, async move {
         let mut conn = Connection::new();
         read_frame(&mut device, &mut conn).await.unwrap();
         send(&mut device, &mut conn, FrameType::PAIR_SETUP_NEXT, &[]).await;
@@ -62,7 +63,8 @@ async fn invalid_pairing_reply_shows_frame() {
 #[tokio::test]
 async fn pairing_close_shows_skipped_frames() {
     let (client, mut device) = tokio::io::duplex(8192);
-    tokio::spawn(async move {
+    let log = Fake::default();
+    spawn_fake(&log, async move {
         let mut conn = Connection::new();
         read_frame(&mut device, &mut conn).await.unwrap();
         send(&mut device, &mut conn, FrameType::NO_OP, &[]).await;
@@ -80,7 +82,8 @@ async fn pairing_close_shows_skipped_frames() {
 #[tokio::test(start_paused = true)]
 async fn pairing_timeout_names_step() {
     let (client, mut device) = tokio::io::duplex(8192);
-    tokio::spawn(async move {
+    let log = Fake::default();
+    spawn_fake(&log, async move {
         let mut conn = Connection::new();
         read_frame(&mut device, &mut conn).await.unwrap();
         read_frame(&mut device, &mut conn).await;
@@ -98,7 +101,8 @@ async fn pairing_timeout_names_step() {
 #[tokio::test]
 async fn pairing_with_too_long_name_fails() {
     let (client, device) = tokio::io::duplex(8192);
-    tokio::spawn(device_pair_setup(device));
+    let log = Fake::default();
+    spawn_fake(&log, device_pair_setup_count(device));
     let mut options = PairOptions::default();
     options.name = "a".repeat(ratv_companion::MAX_MESSAGE_LEN + 1);
     let prompt = companion::pair_stream(client, &options).await.unwrap();
@@ -144,7 +148,8 @@ async fn pairing_with_invalid_pin_fails() {
 #[tokio::test]
 async fn pairing_with_wrong_pin_fails() {
     let (client, device) = tokio::io::duplex(8192);
-    tokio::spawn(device_pair_setup(device));
+    let log = Fake::default();
+    spawn_fake(&log, device_pair_setup_count(device));
     let prompt = companion::pair_stream(client, &PairOptions::default())
         .await
         .unwrap();
@@ -169,7 +174,7 @@ async fn session_commands() {
     // The test sends its own `_mcc` on a connection in the status form.
     log.lock().unwrap().no_media_command_checks = true;
     let (client_io, device_io) = tokio::io::duplex(8192);
-    let device = tokio::spawn(device_session(device_io, controller, log.clone()));
+    let device = spawn_fake(&log, device_session(device_io, controller, log.clone()));
 
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
@@ -338,7 +343,7 @@ async fn request_timeout() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = ClientOptions::default();
     opts.timeout = Duration::from_millis(100);
     opts.connect_timeout = Some(WAIT_LIMIT);
@@ -364,7 +369,7 @@ async fn disconnect_fails_pending_requests() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    let device = tokio::spawn(device_session(device_io, controller, log.clone()));
+    let device = spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -388,7 +393,7 @@ async fn clones_share_session() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -505,7 +510,7 @@ async fn connect_gated_options(
 ) -> (companion::Client, Fake, Blocked) {
     let (creds, controller) = pair().await;
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let blocked = Blocked::default();
     let gate = Gate {
         io: client_io,
@@ -1181,7 +1186,7 @@ async fn panic_of_device_after<M: companion::Outgoing + Sync>(request: &M) {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    let device = tokio::spawn(device_session(device_io, controller, log.clone()));
+    let device = spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -1459,7 +1464,7 @@ async fn connect_write_ends_at_the_write_timeout() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let gate = Gate {
         io: client_io,
         blocked: Blocked::default(),
@@ -1492,7 +1497,7 @@ async fn connect_with_failing_writes(fail: fn() -> std::io::Error) -> Error {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let gate = Gate {
         io: client_io,
         blocked: Blocked::default(),
@@ -1547,7 +1552,8 @@ async fn connect_frame_error_is_the_connect_error() {
     const LEN: usize = 2 << 20;
     let (creds, controller) = pair().await;
     let (client_io, mut device_io) = tokio::io::duplex(8192);
-    tokio::spawn(async move {
+    let log = Fake::default();
+    spawn_fake(&log, async move {
         let mut conn = Connection::new();
         assert!(device_pair_verify(&mut device_io, &mut conn, controller).await);
         read_frame(&mut device_io, &mut conn).await.unwrap();
@@ -1706,7 +1712,7 @@ async fn one_silent_timeout_closes() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = options();
     opts.timeout = Duration::from_millis(100);
     opts.connect_timeout = Some(WAIT_LIMIT);
@@ -1732,7 +1738,7 @@ async fn overlapping_silent_timeouts_count_once() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = options();
     opts.timeout = Duration::from_millis(100);
     opts.connect_timeout = Some(WAIT_LIMIT);
@@ -1771,7 +1777,7 @@ async fn zero_silent_timeouts_keep_connection() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = options();
     opts.timeout = Duration::from_millis(50);
     opts.connect_timeout = Some(WAIT_LIMIT);
@@ -1811,7 +1817,7 @@ async fn verify_with_unknown_credentials_fails() {
     // The fake closes first here; the MRP fake waits for the client close.
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let err = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap_err();
@@ -1836,7 +1842,7 @@ async fn verify_with_other_device_fails() {
     // The fake closes first here; the MRP fake waits for the client close.
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let err = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap_err();
@@ -1893,7 +1899,7 @@ async fn stalled_connect_starts_again() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let log = Fake::default();
-    tokio::spawn({
+    spawn_fake(&log, {
         let log = log.clone();
         async move {
             // The first connection gets no answer.
@@ -1936,7 +1942,7 @@ async fn hold_released_when_canceled() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -1982,7 +1988,7 @@ async fn double_tap_sends_two_clicks() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -2141,7 +2147,7 @@ async fn too_large_message_fails_and_connection_stays() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -2175,7 +2181,7 @@ async fn swipe_lifted_when_canceled() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -2452,7 +2458,7 @@ async fn touch_is_sent_without_touch_start_answer() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     // The connect waits for the `_touchStart` answer up to its step limit.
     pause_clock();
     let opts = step_options();
@@ -2532,7 +2538,7 @@ async fn connect_with(log: Log) -> (companion::Client, Fake) {
     let (creds, controller) = pair().await;
     let log = Fake::new(log);
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -2635,7 +2641,7 @@ async fn start_messages_follow_iphone_order() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -2710,7 +2716,10 @@ async fn second_connect_has_larger_session_id() {
     let mut clients = Vec::new();
     for _ in 0..2 {
         let (client_io, device_io) = tokio::io::duplex(8192);
-        tokio::spawn(device_session(device_io, controller.clone(), log.clone()));
+        spawn_fake(
+            &log,
+            device_session(device_io, controller.clone(), log.clone()),
+        );
         let client = companion::Client::connect_stream(client_io, &creds, &options())
             .await
             .unwrap();
@@ -2754,7 +2763,7 @@ async fn touch_and_text_wait_for_tv_remote_answer() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let connect = tokio::spawn(async move {
         companion::Client::connect_stream(client_io, &creds, &step_options()).await
@@ -2788,7 +2797,7 @@ async fn tv_remote_error_still_starts_touch_and_text() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let start = tokio::time::Instant::now();
     let opts = step_options();
@@ -2819,7 +2828,7 @@ async fn no_tv_remote_answer_starts_touch_and_text_at_the_limit() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let start = tokio::time::Instant::now();
     let opts = step_options();
@@ -2849,7 +2858,7 @@ async fn late_touch_and_text_answers_are_dropped() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let start = tokio::time::Instant::now();
     let opts = step_options();
@@ -2888,7 +2897,7 @@ async fn start_request_without_answer_is_no_silent_timeout() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut options = step_options();
     options.max_silent_timeouts = 1;
     pause_clock();
@@ -2927,7 +2936,7 @@ async fn failed_required_start_request_fails_connect() {
         let (creds, controller) = pair().await;
         let log = Fake::new(log);
         let (client_io, device_io) = tokio::io::duplex(8192);
-        tokio::spawn(device_session(device_io, controller, log.clone()));
+        spawn_fake(&log, device_session(device_io, controller, log.clone()));
         let opts = options();
         let connect = companion::Client::connect_stream(client_io, &creds, &opts);
         let err = tokio::time::timeout(WAIT_LIMIT, connect)
@@ -2959,7 +2968,7 @@ async fn system_info_sends_binary_pairing_id_as_data() {
     controller.id = ID.to_vec();
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap();
@@ -3082,7 +3091,7 @@ async fn connect_with_options(log: Log, opts: &ClientOptions) -> (companion::Cli
     let (creds, controller) = pair().await;
     let log = Fake::new(log);
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let client = companion::Client::connect_stream(client_io, &creds, opts)
         .await
         .unwrap();
@@ -3134,7 +3143,7 @@ async fn close_without_touch_id_sends_no_touch_stop() {
             ..Log::default()
         });
         let (client_io, device_io) = tokio::io::duplex(8192);
-        tokio::spawn(device_session(device_io, controller, log.clone()));
+        spawn_fake(&log, device_session(device_io, controller, log.clone()));
         pause_clock();
         let opts = step_options();
         let connect = companion::Client::connect_stream(client_io, &creds, &opts);
@@ -3165,7 +3174,7 @@ async fn late_touch_and_text_answers_give_no_stops() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let start = tokio::time::Instant::now();
     let opts = step_options();
@@ -3210,7 +3219,7 @@ async fn close_after_text(
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let opts = step_options();
     let client = companion::Client::connect_stream(client_io, &creds, &opts)
@@ -3868,7 +3877,7 @@ async fn turn_on_waits_after_sleep_key() {
     log.assert_closes(1).await;
 }
 
-/// A Wake key press 6 s after the sleep start clears it, so the next
+/// A Wake key press 7 s after the sleep start clears it, so the next
 /// `turn_off` starts a new sleep and `turn_on` waits again.
 #[cfg(feature = "mrp")]
 #[tokio::test(start_paused = true)]
@@ -4190,6 +4199,40 @@ async fn press_down_refused_then_closed() {
     );
     assert_eq!(log.lock().unwrap().hid, [(6, 1), (6, 2)]);
     log.no_close_check("the device closes first");
+}
+
+/// A fake device task that panics. Returns after the panic.
+async fn panicked_fake() -> Fake {
+    let log = Fake::default();
+    let task = spawn_fake(&log, async { panic!("planned panic of the fake task") });
+    let result = tokio::time::timeout(WAIT_LIMIT, task).await.unwrap();
+    assert!(result.unwrap_err().is_panic());
+    log
+}
+
+/// A panic in a task of the fake device fails the test when its `Fake` is
+/// dropped.
+#[tokio::test]
+#[should_panic(expected = "a task of the fake device panicked")]
+async fn fake_task_panic_fails_at_the_drop() {
+    drop(panicked_fake().await);
+}
+
+/// A panic in a task of the fake device fails `no_close_check`.
+#[tokio::test]
+#[should_panic(expected = "a task of the fake device panicked")]
+async fn fake_task_panic_fails_no_close_check() {
+    let log = std::mem::ManuallyDrop::new(panicked_fake().await);
+    log.no_close_check("the test checks the panic flag");
+}
+
+/// A panic in a task of the fake device fails `assert_closes`, without a
+/// wait for a close that does not come.
+#[tokio::test(start_paused = true)]
+#[should_panic(expected = "a task of the fake device panicked")]
+async fn fake_task_panic_fails_assert_closes() {
+    let log = std::mem::ManuallyDrop::new(panicked_fake().await);
+    log.assert_closes(1).await;
 }
 
 /// The device closes the connection when the down event arrives: the press
@@ -4979,7 +5022,7 @@ async fn refresh_no_answer_fails() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut options = options();
     options.connect_timeout = Some(WAIT_LIMIT);
     // Short, so the fetch without an answer ends soon.
@@ -5111,7 +5154,7 @@ async fn connect_with_step_limit(
     let (creds, controller) = pair().await;
     let log = Fake::new(log);
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = step_options();
     opts.max_silent_timeouts = max_silent_timeouts;
     pause_clock();
@@ -5396,7 +5439,10 @@ async fn new_connection_gets_its_own_form() {
     for form in [MediaForm::Legacy, MediaForm::Status] {
         log.lock().unwrap().media_fetch = log_in(form).media_fetch;
         let (client_io, device_io) = tokio::io::duplex(8192);
-        tokio::spawn(device_session(device_io, controller.clone(), log.clone()));
+        spawn_fake(
+            &log,
+            device_session(device_io, controller.clone(), log.clone()),
+        );
         let client = companion::Client::connect_stream(client_io, &creds, &options())
             .await
             .unwrap();
@@ -5556,9 +5602,9 @@ async fn status_event_right_after_the_fetch_answer_is_read() {
     log.assert_closes(1).await;
 }
 
-/// In the status form each of the 12 commands goes as `MediaControlCommand`
-/// with its code, `SkipBy` with its seconds and `SetVolume` with its
-/// volume. No `_mcc` is sent.
+/// In the status form each command except `SetCaptionSettings` goes as
+/// `MediaControlCommand` with its code, `SkipBy` with its seconds and
+/// `SetVolume` with its volume. No `_mcc` is sent.
 #[tokio::test]
 async fn each_command_uses_the_status_form() {
     use companion::MediaControl as M;
@@ -5663,7 +5709,7 @@ async fn status_command_without_answer_has_no_fallback() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = ClientOptions::default();
     // Short, so the command without an answer ends soon.
     opts.timeout = Duration::from_millis(100);
@@ -5984,7 +6030,7 @@ async fn failed_connect_in_the_legacy_form_removes_imc() {
             ..Log::default()
         });
         let (client_io, device_io) = tokio::io::duplex(8192);
-        tokio::spawn(device_session(device_io, controller, log.clone()));
+        spawn_fake(&log, device_session(device_io, controller, log.clone()));
         // Without an answer to the fetch, the connect ends at its step
         // limit.
         pause_clock();
@@ -6119,11 +6165,14 @@ async fn connect_without_optional_answer() {
     let device_log = log.clone();
     let accepted = Arc::new(AtomicUsize::new(0));
     let count = accepted.clone();
-    tokio::spawn(async move {
+    spawn_fake(&log, async move {
         loop {
             let (tcp, _) = listener.accept().await.unwrap();
             count.fetch_add(1, Ordering::Relaxed);
-            tokio::spawn(device_session(tcp, controller.clone(), device_log.clone()));
+            spawn_fake(
+                &device_log,
+                device_session(tcp, controller.clone(), device_log.clone()),
+            );
         }
     });
     let client = companion::Client::connect(addr, &creds, &no_now_playing_options())
@@ -6147,7 +6196,7 @@ async fn failed_connect_stops_session() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let err = companion::Client::connect_stream(client_io, &creds, &options())
         .await
         .unwrap_err();
@@ -6651,7 +6700,7 @@ async fn siri_with_longest_timeout() {
     let (creds, controller) = pair().await;
     let log = Fake::default();
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = options();
     opts.timeout = Duration::MAX;
     opts.connect_timeout = Some(WAIT_LIMIT);
@@ -6770,7 +6819,7 @@ async fn connect_short(log: Log, max_silent_timeouts: u32) -> (companion::Client
     let (creds, controller) = pair().await;
     let log = Fake::new(log);
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let mut opts = options();
     opts.timeout = Duration::from_millis(100);
     opts.connect_timeout = Some(WAIT_LIMIT);
@@ -6864,7 +6913,7 @@ async fn connect_without_siri_fetch_answer() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let mut opts = options();
     // The one time limit of all start requests of the connect.
@@ -7965,7 +8014,7 @@ async fn apple_tv_siri_send_allocations() {
     let addr = listener.local_addr().unwrap();
     let log = Fake::default();
     let device_log = log.clone();
-    tokio::spawn(async move {
+    spawn_fake(&log, async move {
         let (tcp, _) = listener.accept().await.unwrap();
         device_session(tcp, controller, device_log).await;
     });
@@ -8019,7 +8068,7 @@ async fn apple_tv_siri_uses_companion() {
     let addr = listener.local_addr().unwrap();
     let log = Fake::default();
     let device_log = log.clone();
-    tokio::spawn(async move {
+    spawn_fake(&log, async move {
         let (tcp, _) = listener.accept().await.unwrap();
         device_session(tcp, controller, device_log).await;
     });
@@ -8623,7 +8672,10 @@ async fn device_id_is_sent() {
     let connect = async |options: &ClientOptions| {
         let log = Fake::default();
         let (client_io, device_io) = tokio::io::duplex(8192);
-        tokio::spawn(device_session(device_io, controller.clone(), log.clone()));
+        spawn_fake(
+            &log,
+            device_session(device_io, controller.clone(), log.clone()),
+        );
         let client = companion::Client::connect_stream(client_io, &creds, options)
             .await
             .unwrap();
@@ -9296,7 +9348,7 @@ async fn connect_paused(log: Log) -> (companion::Client, Fake) {
     let (creds, controller) = pair().await;
     let log = Fake::new(log);
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let opts = step_options();
     let connect = companion::Client::connect_stream(client_io, &creds, &opts);
@@ -9672,7 +9724,7 @@ async fn waiting_connect(log: Log) -> (Connecting, Fake) {
     let (creds, controller) = pair().await;
     let log = Fake::new(log);
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     pause_clock();
     let mut connect: Connecting = Box::pin(async move {
         companion::Client::connect_stream(client_io, &creds, &step_options()).await
@@ -9815,7 +9867,7 @@ async fn session_start_answer_without_id_fails_connect() {
         ..Log::default()
     });
     let (client_io, device_io) = tokio::io::duplex(8192);
-    tokio::spawn(device_session(device_io, controller, log.clone()));
+    spawn_fake(&log, device_session(device_io, controller, log.clone()));
     let opts = options();
     let connect = companion::Client::connect_stream(client_io, &creds, &opts);
     let err = tokio::time::timeout(WAIT_LIMIT, connect)
@@ -10629,7 +10681,10 @@ async fn new_connection_gets_its_own_captions_form() {
     for version in ["550.1", "715.2"] {
         log.lock().unwrap().source_version = Some(Value::Str(version.into()));
         let (client_io, device_io) = tokio::io::duplex(8192);
-        tokio::spawn(device_session(device_io, controller.clone(), log.clone()));
+        spawn_fake(
+            &log,
+            device_session(device_io, controller.clone(), log.clone()),
+        );
         let client = companion::Client::connect_stream(client_io, &creds, &options())
             .await
             .unwrap();
