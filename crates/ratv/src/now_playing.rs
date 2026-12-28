@@ -1749,6 +1749,9 @@ mod tests {
                 &mut known,
             );
         };
+        // The first send on a channel can allocate its locks, so it is not
+        // measured.
+        comp_tx.send_modify(|_| {});
         // The first call copies the MRP data and stores the MRP app and the
         // Companion title.
         run(&mut m, Some(&mut mrp_rx), true, false);
