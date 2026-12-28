@@ -332,6 +332,8 @@ struct Policy {
     skip_only_apps: Box<[String]>,
     /// See [`ClientOptions::seek_skips_while_paused`].
     seek_skips_while_paused: bool,
+    /// See [`ClientOptions::play_pause_key_when_nothing_plays`].
+    play_pause_key_when_nothing_plays: bool,
 }
 
 impl Policy {
@@ -340,6 +342,7 @@ impl Policy {
             state_wait: options.state_wait,
             skip_only_apps: options.skip_only_apps.clone().into_boxed_slice(),
             seek_skips_while_paused: options.seek_skips_while_paused,
+            play_pause_key_when_nothing_plays: options.play_pause_key_when_nothing_plays,
         })
     }
 }
@@ -505,8 +508,9 @@ impl AppleTv {
     /// Makes a handle from clients that were connected on their own, for
     /// example with [`companion::Client::connect`] and [`mrp::Client::connect`].
     /// Both must be connected to the same device. Uses
-    /// [`ClientOptions::state_wait`], [`ClientOptions::skip_only_apps`] and
-    /// [`ClientOptions::seek_skips_while_paused`] from `options`; playback
+    /// [`ClientOptions::state_wait`], [`ClientOptions::skip_only_apps`],
+    /// [`ClientOptions::seek_skips_while_paused`] and
+    /// [`ClientOptions::play_pause_key_when_nothing_plays`] from `options`; playback
     /// and volume calls wait as after [`connect`](Self::connect), counted
     /// from the end of [`mrp::Client::connect`].
     /// [`connect_error`](Self::connect_error) is `None` for both protocols.
@@ -550,8 +554,9 @@ impl AppleTv {
     ///
     /// A closed protocol that does not connect again is not in the new handle.
     /// The new handle keeps [`ClientOptions::state_wait`],
-    /// [`ClientOptions::skip_only_apps`] and
-    /// [`ClientOptions::seek_skips_while_paused`] of `self`.
+    /// [`ClientOptions::skip_only_apps`],
+    /// [`ClientOptions::seek_skips_while_paused`] and
+    /// [`ClientOptions::play_pause_key_when_nothing_plays`] of `self`.
     ///
     /// Fails with [`Error::InvalidArgument`] if `options` has a time limit of
     /// zero, also when all protocols are open.
@@ -1171,6 +1176,16 @@ impl AppleTv {
     /// answered, the state goes back to the screensaver, unless the device
     /// sent a state since. If the device sent the screensaver state again
     /// during a failed wake, a later call can press Menu again.
+    ///
+    /// With [`ClientOptions::play_pause_key_when_nothing_plays`], this
+    /// presses [`Key::PlayPause`] when nothing plays: MRP is open, has sent
+    /// its first now playing value, and that value has no playback state, no
+    /// title and an empty command list. The key goes to the app on the
+    /// screen. The MRP command does not: with nothing playing it can start a
+    /// song of the Music app behind another app, or do nothing. On the Home
+    /// Screen, while no app holds an item, the key does nothing. The key is
+    /// also pressed when an app holds a paused item that MRP does not report
+    /// on a new connection.
     pub async fn play_pause(&self) -> Result<(), Error> {
         self.paused.end();
         if let Some(c) = self.open_companion()
@@ -1179,6 +1194,10 @@ impl AppleTv {
             return self.leave_screensaver(c).await;
         }
         self.wait_for_commands().await;
+        if self.nothing_plays() {
+            tracing::debug!("play/pause while nothing plays: key");
+            return self.press(Key::PlayPause).await;
+        }
         let support = self.support(Command::TogglePlayPause);
         if support == Support::No {
             let command = match self.playing() {
@@ -1205,6 +1224,20 @@ impl AppleTv {
                 result
             }
         }
+    }
+
+    /// True if the rule of
+    /// [`ClientOptions::play_pause_key_when_nothing_plays`] applies: the
+    /// option is on and the value that MRP sent has no item.
+    fn nothing_plays(&self) -> bool {
+        self.policy.play_pause_key_when_nothing_plays
+            && self.open_mrp().is_some_and(|m| {
+                m.now_playing_sent() && {
+                    let np = m.now_playing();
+                    let np = np.borrow();
+                    np.state.is_none() && np.title.is_none() && np.commands.is_empty()
+                }
+            })
     }
 
     /// Wakes the device from the screensaver with Menu, waits for the now

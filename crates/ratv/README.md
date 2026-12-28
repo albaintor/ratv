@@ -579,6 +579,12 @@ does not list the command.
   `AppleTv::skip` seeks while paused, except for apps in `skip_only_apps`.
   `ClientOptions::seek_skips_while_paused` turns this off. The app can start
   playback after a skip or seek while paused.
+- Play/pause while nothing plays: the MRP command does not go to the app
+  on the screen. It can start a song of the Music app behind another app,
+  or do nothing. With `ClientOptions::play_pause_key_when_nothing_plays`
+  (off by default), `AppleTv::play_pause` presses the `PlayPause` key then,
+  which goes to the app on the screen. On the Home Screen, while no app
+  holds an item, the key does nothing.
 - Playback speed: some apps list `ChangePlaybackRate` without any rates, or
   with scan rates only. Apple Podcasts then skips to the next episode, and
   the Apple TV app changes its scan speed. So `set_playback_rate` sends only

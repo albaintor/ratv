@@ -2890,6 +2890,124 @@ async fn paused_skips_can_be_turned_off() {
     }
 }
 
+/// Down and up event of the `PlayPause` button.
+#[cfg(feature = "companion")]
+const PLAY_PAUSE_BUTTON: [(u32, u32, bool); 2] = [(0x0c, 0xcd, true), (0x0c, 0xcd, false)];
+
+/// Connects `AppleTv` over MRP only to a fake device where nothing plays.
+#[cfg(feature = "companion")]
+async fn idle_device(options: &ClientOptions) -> (Device, ratv::AppleTv) {
+    let device = start_device().await;
+    device.log.lock().unwrap().idle = true;
+    let endpoints = ratv::Endpoints::new(
+        None,
+        Some(format!("127.0.0.1:{}", device.port).parse().unwrap()),
+    );
+    let tv = ratv::AppleTv::connect(&endpoints, &credentials(), options)
+        .await
+        .unwrap();
+    (device, tv)
+}
+
+/// With `play_pause_key_when_nothing_plays`, `play_pause` presses the key
+/// when the MRP value has no item, also when it names an app.
+#[cfg(feature = "companion")]
+#[tokio::test]
+async fn play_pause_presses_key_when_nothing_plays() {
+    let mut on = options();
+    on.play_pause_key_when_nothing_plays = true;
+    let (device, tv) = idle_device(&on).await;
+    assert!(tv.wait_now_playing_known(WAIT_LIMIT).await);
+    tv.play_pause().await.unwrap();
+
+    // An app without an item.
+    let client = proto::SetNowPlayingClientMessage {
+        client: Some(music_client()),
+    };
+    device.log.lock().unwrap().push_now = Some(mrp(&client, None, 0));
+    let mut np = tv.mrp().unwrap().now_playing();
+    tokio::time::timeout(WAIT_LIMIT, np.wait_for(|n| n.app.is_some()))
+        .await
+        .unwrap()
+        .unwrap();
+    tv.play_pause().await.unwrap();
+    tv.close().await.unwrap();
+    device.log.assert_closes(3).await;
+
+    let log = device.log.lock().unwrap();
+    assert!(log.commands.is_empty(), "{:?}", log.commands);
+    assert_eq!(log.buttons, [PLAY_PAUSE_BUTTON, PLAY_PAUSE_BUTTON].concat());
+}
+
+/// `play_pause` sends an MRP command when the option is off, and with the
+/// option on when the device has an item. The app of the fake lists `Pause`
+/// but not `TogglePlayPause`.
+#[cfg(feature = "companion")]
+#[tokio::test]
+async fn play_pause_key_rule_needs_option_and_no_item() {
+    let mut on = options();
+    on.play_pause_key_when_nothing_plays = true;
+    let off = idle_device(&options()).await;
+    let device = start_device().await;
+    let endpoints = ratv::Endpoints::new(
+        None,
+        Some(format!("127.0.0.1:{}", device.port).parse().unwrap()),
+    );
+    let tv = ratv::AppleTv::connect(&endpoints, &credentials(), &on)
+        .await
+        .unwrap();
+    let cases = [
+        (off, Command::TogglePlayPause),
+        ((device, tv), Command::Pause),
+    ];
+    for ((device, tv), command) in cases {
+        assert!(tv.wait_now_playing_known(WAIT_LIMIT).await);
+        tv.play_pause().await.unwrap();
+        tv.close().await.unwrap();
+        device.log.assert_closes(3).await;
+        let log = device.log.lock().unwrap();
+        assert_eq!(log.commands, [command as i32]);
+        assert!(log.buttons.is_empty(), "{:?}", log.buttons);
+    }
+}
+
+/// Before MRP sent its first value, `play_pause` sends the MRP command,
+/// also with the option on. The fake does not answer the updates request,
+/// so the first value comes 0.5 s after the connect.
+#[cfg(feature = "companion")]
+#[tokio::test]
+async fn play_pause_key_rule_needs_first_value() {
+    let mut on = options();
+    on.play_pause_key_when_nothing_plays = true;
+    // No wait for the command list.
+    on.state_wait = Duration::from_millis(1);
+    let device = start_device().await;
+    {
+        let mut log = device.log.lock().unwrap();
+        log.idle = true;
+        log.no_updates_reply = true;
+    }
+    let endpoints = ratv::Endpoints::new(
+        None,
+        Some(format!("127.0.0.1:{}", device.port).parse().unwrap()),
+    );
+    let start = Instant::now();
+    let tv = ratv::AppleTv::connect(&endpoints, &credentials(), &on)
+        .await
+        .unwrap();
+    tv.play_pause().await.unwrap();
+    // Only checked well before the first value, so a slow machine does not
+    // fail here.
+    let early = start.elapsed() < Duration::from_millis(300);
+    tv.close().await.unwrap();
+    device.log.assert_closes(3).await;
+    if early {
+        let log = device.log.lock().unwrap();
+        assert_eq!(log.commands, [Command::TogglePlayPause as i32]);
+        assert!(log.buttons.is_empty(), "{:?}", log.buttons);
+    }
+}
+
 /// Payload of a `SET_CONNECTION_STATE` message with the state `Connected`
 /// (2) and no other field.
 const CONNECTED: [u8; 2] = [0x08, 0x02];

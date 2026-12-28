@@ -105,6 +105,17 @@ pub struct ClientOptions {
     /// paused, it seeks instead of sending a skip. The rules are in its
     /// docs. The default is true.
     pub seek_skips_while_paused: bool,
+    #[cfg_attr(
+        all(feature = "companion", feature = "mrp"),
+        doc = "Used by [`AppleTv::play_pause`](crate::AppleTv::play_pause): when"
+    )]
+    #[cfg_attr(
+        not(all(feature = "companion", feature = "mrp")),
+        doc = "Used by `AppleTv::play_pause`: when"
+    )]
+    /// nothing plays, it presses the `PlayPause` key, which goes to the app
+    /// on the screen. The rules are in its docs. The default is false.
+    pub play_pause_key_when_nothing_plays: bool,
 }
 
 impl ClientOptions {
@@ -174,6 +185,7 @@ impl Default for ClientOptions {
             state_wait: Duration::from_secs(1),
             skip_only_apps: vec!["com.disney.disneyplus".into()],
             seek_skips_while_paused: true,
+            play_pause_key_when_nothing_plays: false,
         }
     }
 }
@@ -246,6 +258,7 @@ mod tests {
         assert_eq!(c.state_wait, Duration::from_secs(1));
         assert_eq!(c.skip_only_apps, ["com.disney.disneyplus"]);
         assert!(c.seek_skips_while_paused);
+        assert!(!c.play_pause_key_when_nothing_plays);
     }
 
     #[test]

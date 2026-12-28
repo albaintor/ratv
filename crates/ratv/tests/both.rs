@@ -807,6 +807,71 @@ mod mrp_device {
                 assert_sent(&mrp_log, &comp_log, &[Command::Pause], &[], &[]);
             }
 
+            /// With `play_pause_key_when_nothing_plays`, `play_pause` presses
+            /// the Companion key when MRP has no item, and sends no MRP
+            /// command.
+            #[tokio::test]
+            async fn play_pause_presses_key_when_nothing_plays() {
+                let mut options = mrp::options();
+                options.play_pause_key_when_nothing_plays = true;
+                let (mrp_log, comp_log, tv) = connect_with(|l| l.idle = true, &options).await;
+                assert!(tv.wait_now_playing_known(mrp::WAIT_LIMIT).await);
+                tv.play_pause().await.unwrap();
+                tv.close().await.unwrap();
+                assert_graceful(&mrp_log, &comp_log).await;
+                assert_sent(&mrp_log, &comp_log, &[], &[(14, 1), (14, 2)], &[]);
+                let log = mrp_log.lock().unwrap();
+                assert!(log.buttons.is_empty(), "{:?}", log.buttons);
+            }
+
+            /// In the screensaver, `play_pause` only presses Menu, also
+            /// with `play_pause_key_when_nothing_plays` and no item.
+            #[tokio::test]
+            async fn play_pause_key_rule_comes_after_screensaver() {
+                let mut options = mrp::options();
+                options.play_pause_key_when_nothing_plays = true;
+                let (mrp_log, comp_log, tv) = connect_with(|l| l.idle = true, &options).await;
+                assert!(tv.wait_now_playing_known(mrp::WAIT_LIMIT).await);
+                tv.companion()
+                    .unwrap()
+                    .request(&companion::SendSystemStatus(2))
+                    .await
+                    .unwrap();
+                tv.play_pause().await.unwrap();
+                tv.close().await.unwrap();
+                assert_graceful(&mrp_log, &comp_log).await;
+                assert_sent(&mrp_log, &comp_log, &[], &[(5, 1), (5, 2)], &[]);
+            }
+
+            /// `connect_missing` keeps `play_pause_key_when_nothing_plays`
+            /// of the old handle, not the value of its own options.
+            #[tokio::test]
+            async fn connect_missing_keeps_play_pause_key_rule() {
+                let device = mrp::start_device().await;
+                device.log.lock().unwrap().idle = true;
+                let comp_log = companion::Fake::default();
+                let comp_addr = listen(mrp::controller(), comp_log.clone()).await;
+                let endpoints = Endpoints::new(
+                    Some(comp_addr),
+                    Some(format!("127.0.0.1:{}", device.port).parse().unwrap()),
+                );
+                let (credentials, off) = (mrp::credentials(), mrp::options());
+                let mut on = mrp::options();
+                on.play_pause_key_when_nothing_plays = true;
+                let first = Endpoints::new(endpoints.companion, None);
+                let tv = AppleTv::connect(&first, &credentials, &on).await.unwrap();
+                let tv = tv
+                    .connect_missing(&endpoints, &credentials, &off)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert!(tv.wait_now_playing_known(mrp::WAIT_LIMIT).await);
+                tv.play_pause().await.unwrap();
+                tv.close().await.unwrap();
+                assert_graceful(&device.log, &comp_log).await;
+                assert_sent(&device.log, &comp_log, &[], &[(14, 1), (14, 2)], &[]);
+            }
+
             /// Without a command list, commands that MRP refuses with 404 go
             /// to Companion.
             #[tokio::test]

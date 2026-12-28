@@ -133,6 +133,10 @@ First release, version 0.1.0.
   `skip_only_apps` keep the skip. `ClientOptions::seek_skips_while_paused`
   (on by default) turns this off. The app can start playback after a skip
   or seek while paused.
+- `ClientOptions::play_pause_key_when_nothing_plays` (off by default): when
+  nothing plays, `AppleTv::play_pause` presses the `PlayPause` key, which
+  goes to the app on the screen. The MRP command can start a song of the
+  Music app behind another app then, or do nothing.
 - While paused, a skip right after a `next_chapter` or `previous_chapter`
   that seeks builds on the chapter start, as after `seek`.
 - Audio and subtitle languages: turn on and off, turn off subtitles.
