@@ -131,14 +131,6 @@ canceled tag run again.
 - **THEN** the waiting second run is canceled and the third run waits
 - **AND** the second tag is released only when the maintainer starts its run again
 
-### Requirement: Publish dry run on pull requests
-A pull request that changes the crates, the root `Cargo.toml` or `Cargo.lock`, `README.md` or the
-release workflow SHALL run `cargo publish --workspace --dry-run --locked` and SHALL NOT publish.
-
-#### Scenario: Pull request
-- **WHEN** a pull request changes a file under `crates/`
-- **THEN** the release workflow runs only the dry run job
-
 ### Requirement: Each crate ships its license files
 Each of the seven library crates SHALL declare `MIT OR Apache-2.0` and SHALL ship
 `LICENSE-MIT` and `LICENSE-APACHE` in its package.
