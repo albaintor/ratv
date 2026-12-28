@@ -280,8 +280,8 @@ Companion rate, or of only the MRP state, does not count. When the handle
 is made while Companion is known and empty, the first app that MRP names
 within 2 s does not count either. The value stays empty until the app
 plays, MRP sends its title, or Companion reports an item that is not
-stopped, for example while the app starts. If the app stops playing before MRP sends its title, the
-value is empty again.
+stopped, for example while the app starts. If the app stops playing before
+MRP sends its title, the value is empty again.
 
 `AppleTv::now_playing_known` is true when the value holds data from the
 device. Then an empty value means that nothing plays.

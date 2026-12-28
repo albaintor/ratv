@@ -38,6 +38,8 @@ Also read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md) and
   the results. The pull request names the Apple TV model and tvOS version (CONTRIBUTING.md). A fix
   for a quirk known only from a public report follows
   [ADR 0039](docs/adr/0039-tvos-quirks-are-handled-only-with-device-evidence-reports-included.md) instead.
+- A device test script sends each action itself when a command can do it, and logs each command
+  with its time. A person acts only where no command can do it, and only on a cue from the script.
 - Write code, comments and docs in short, simple American English. Comments describe the code as
   it is; they never refer to chats or to earlier versions of the code.
 

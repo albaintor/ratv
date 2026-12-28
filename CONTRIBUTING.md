@@ -36,6 +36,9 @@ Please do not:
 
 ## Breaking Changes
 
+Breaking changes are allowed until the first stable release, but they need approval: open an issue
+and wait for a yes before you send the PR.
+
 Describe breaking changes in the PR and explain why they are needed. Mark the OpenSpec proposal and
 the `CHANGELOG.md` entry of the change with **BREAKING**.
 
@@ -68,6 +71,11 @@ the `CHANGELOG.md` entry of the change with **BREAKING**.
       `// No limit: <reason>` comment in the same place.
     - The test `crates/ratv/tests/wait_limit.rs` checks these rules. Its
       first comment has the full rules and the limits of the check.
+    - A test spawns each task of a fake device whose handle it does not await
+      with `spawn_fake`, so that a check that fails in the task fails the
+      test. Each other task keeps its handle. The test
+      `crates/ratv/tests/fake_spawn.rs` checks this. Its first comment has the
+      limits of the check.
     - A change to a parser needs a fuzz target in `fuzz/fuzz_targets` that
       calls the changed code. A new target needs a `[[bin]]` entry in
       `fuzz/Cargo.toml`, like the other targets.
@@ -105,7 +113,8 @@ the `CHANGELOG.md` entry of the change with **BREAKING**.
       `RUSTFLAGS` is set. The last four need an extra toolchain, target or
       tool:
         ```
-        cargo publish --workspace --dry-run --locked
+        # The same flags as the release: no `-D warnings`.
+        RUSTFLAGS= cargo publish --workspace --dry-run --locked
         # The version is `rust-version` in `Cargo.toml`.
         cargo +1.100 check --locked --workspace --all-targets --all-features
         cargo build --locked -p ratv --profile embedded --target aarch64-unknown-linux-gnu
@@ -215,9 +224,8 @@ It skips crates that are already on crates.io. In its own job, it downloads
 the `.crate` file of each crate of the version from crates.io, checks its
 checksum, and attests its build provenance. After the publish, it also
 creates a GitHub release with the text of the `CHANGELOG.md` section. The
-release does not wait for the attestation. On pull
-requests that change the crates, `Cargo.toml`, `Cargo.lock`, `README.md` or
-this workflow, it only runs `cargo publish --dry-run`.
+release does not wait for the attestation. CI runs `cargo publish --dry-run`
+on each pull request and each push to `main`.
 
 Steps for each release:
 
@@ -226,8 +234,10 @@ Steps for each release:
    references at the end of the file.
 2. In the root `Cargo.toml`, set `version` in `[workspace.package]` and the
    `version` of each path dependency in `[workspace.dependencies]` to `X.Y.Z`.
-   Run `cargo check` and `cargo check --manifest-path fuzz/Cargo.toml`, and
-   commit the changed `Cargo.lock` and `fuzz/Cargo.lock` too. CI uses
+   Run `cargo update --workspace` and
+   `cargo update --workspace --manifest-path fuzz/Cargo.toml`, and commit the
+   changed `Cargo.lock` and `fuzz/Cargo.lock` too. The two commands change
+   only the versions of the workspace crates in the lock files. CI uses
    `--locked`.
 3. Build the docs as docs.rs does. CI runs this check on each pull request,
    but docs.rs uses the nightly toolchain of the day it builds, so run it

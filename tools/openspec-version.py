@@ -13,8 +13,8 @@ new OpenSpec release changes nothing until it is adopted on purpose:
   --set <version>    change the version in every command (when adopting a release)
 
 Archived OpenSpec changes are not changed, so they are not checked. This script and files that
-git ignores are not checked either. In GitHub Actions a failure is also written as an error annotation
-and to the job summary.
+git ignores are not checked either. In GitHub Actions a failure is also written as an error
+annotation and to the job summary.
 """
 import argparse
 import json

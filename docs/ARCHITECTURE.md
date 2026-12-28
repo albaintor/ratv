@@ -143,8 +143,8 @@ stateDiagram-v2
   then the start messages in the order of the iPhone remote, all queued at
   once: system info, session, TV remote session, then each event
   registration next to its fetch (`MediaControlStatus` and
-  `FetchMediaControlStatus`; Siri status and its fetch; the
-  power state fetch, then `TVSystemStatus` and `SystemStatus`; supported
+  `FetchMediaControlStatus`; Siri status and its fetch; the power state
+  fetch, then `TVSystemStatus` and `SystemStatus`; supported
   actions and their fetch; now playing and its fetch). Each registration is
   its own `_interest` event with one name. Touch start, the three text
   registrations (`_tiStarted`, `_tiStopped` and `_tiC`) and text input
@@ -176,9 +176,8 @@ stateDiagram-v2
   of the event connection, RECORD and SETUP of the data connection,
   `DEVICE_INFO` and its answer. Then the task starts and sends the start
   messages (connection state, client updates, keyboard session, volume
-  queries). The connect
-  does not wait for their answers. The device info has the values that
-  `mediaremoted` of iOS sends.
+  queries). The connect does not wait for their answers. The device info
+  has the values that `mediaremoted` of iOS sends.
 - The MRP task keeps the encoded player path of the active player for
   commands and queue requests. It builds the path at connect and once per
   read, before it sends the now playing value, and only when the active
@@ -215,10 +214,9 @@ stateDiagram-v2
   (none for `TVSystemStatus` and `SystemStatus`); one `_interest` event
   each that removes `_tiStarted`, `_tiStopped` and `_tiC`, when the
   connect queued their registration; `_tiStop` when the text session is
-  started; `_touchStop`
-  with the touch id of the `_touchStart` answer of the connect, when that
-  answer came in time with an id. It waits
-  for their answers at most 2 s, then sends `_sessionStop` and waits for
+  started; `_touchStop` with the touch id of the `_touchStart` answer of the
+  connect, when that answer came in time with an id. It waits for their
+  answers at most 2 s, then sends `_sessionStop` and waits for
   its answer. All waits end at `timeout` from the call, and errors and
   missing answers are ignored. A close request that is not sent in time
   stays queued. The close messages are queued once for a connection: a
@@ -227,9 +225,9 @@ stateDiagram-v2
   the rest of the outbox and does a clean close (at most 1 s). Then
   `close` returns.
 - `close` on MRP sends the rest of the outbox, then the connection state
-  `Disconnected`, then TEARDOWN. Then it does
-  a clean close of the control, event and data connections at the same
-  time. TEARDOWN and the close take at most 1 s.
+  `Disconnected`, then TEARDOWN. Then it does a clean close of the control,
+  event and data connections at the same time. TEARDOWN and the close take
+  at most 1 s.
 - In both `close` calls, each write of the outbox takes at most
   `write_timeout`. A write that already runs ends first.
 - When a task ends with an error, it first sets the reason, so `closed`
