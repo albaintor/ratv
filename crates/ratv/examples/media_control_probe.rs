@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use ratv::companion::{Client, Event, MediaControl, MediaControlFlags, Message};
+use ratv::companion::{Client, Event, HidCommand, MediaControl, MediaControlFlags, Message};
 use ratv::discovery::{ScanOptions, scan};
 use ratv::{AppleTv, ClientOptions, Credentials, Endpoints};
 use ratv_companion::message::volume_response;
@@ -242,6 +242,18 @@ impl Probe {
         self.sent(
             &time,
             &format!("media({command:?})"),
+            &format!("{result:?}"),
+        );
+        result.is_ok()
+    }
+
+    /// Presses a button. Returns true when the call succeeded.
+    async fn press(&self, command: HidCommand) -> bool {
+        let time = stamp().1;
+        let result = self.companion().press(command).await;
+        self.sent(
+            &time,
+            &format!("press({command:?})"),
             &format!("{result:?}"),
         );
         result.is_ok()
@@ -647,12 +659,16 @@ impl Probe {
         tokio::time::sleep(EVENT_WAIT).await;
         counts.push(("a pause", self.take_events("4a pause")));
 
+        if self
+            .enter("the Home button", "the Home Screen shows.")
+            .await
+        {
+            self.press(HidCommand::Home).await;
+        }
+        tokio::time::sleep(EVENT_WAIT).await;
+        counts.push(("b Home Screen", self.take_events("4b Home Screen")));
+
         let by_hand = [
-            (
-                "b Home Screen",
-                "go to the Home Screen with the remote of the Apple TV: press and hold the \
-                 Back button (the Menu button on an older remote) until the Home Screen shows.",
-            ),
             (
                 "c app closed",
                 "close the player app: press the TV button of the remote two times, move to \
@@ -887,9 +903,10 @@ async fn main() -> Res<()> {
             4,
             "the flags follow the app",
             "Prepare: the video plays in the player app.\n\
-             The step: 4 parts. The probe pauses the video. Then it tells you to go to the \
-             Home Screen, to close the player app, and to open the player app again. After \
-             each part it waits 3 seconds and counts the flags events.\n\
+             The step: 4 parts. The probe pauses the video and sends the Home button to go \
+             to the Home Screen. Then it tells you to close the player app, and to open the \
+             player app again. After each part it waits 3 seconds and counts the flags \
+             events.\n\
              Watch: the video pauses in the first part.",
         )
         .await
@@ -960,6 +977,5 @@ async fn main() -> Res<()> {
 
     println!("\nResults: {}", results.display());
     println!("Log:     {}", log.display());
-    println!("Give the path of the results file to the assistant");
     Ok(())
 }

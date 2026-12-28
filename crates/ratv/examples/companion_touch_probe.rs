@@ -274,8 +274,9 @@ impl Probe {
             };
             sent.push((stamp().1, x, phase, client.touch(x, 0.5, phase).await));
         }
+        let time = stamp().1;
         let end = client.touch(xs[last], 0.5, TouchPhase::Ended).await;
-        sent.push((stamp().1, xs[last], TouchPhase::Ended, end));
+        sent.push((time, xs[last], TouchPhase::Ended, end));
         for (time, x, phase, result) in sent {
             self.result(&time, &format!("touch {x},0.5,{phase:?}"), &result);
         }

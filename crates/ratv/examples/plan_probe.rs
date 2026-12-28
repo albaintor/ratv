@@ -547,8 +547,8 @@ impl Probe {
         };
         self.event(&client, &legacy).await;
         self.line(
-            "an `_iMC` event shows as Event::MediaControl; a `MediaControlStatus` event shows \
-             only in the log file (\"ignoring device event\" at debug, content at trace)",
+            "the flags event of the form in use (`_iMC` or `MediaControlStatus`) shows as \
+             Event::MediaControl; the library drops the event of the other form",
         );
         self.record(&client, &mut events, &mut playing, Duration::from_secs(5))
             .await;

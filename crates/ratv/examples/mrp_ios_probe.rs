@@ -18,7 +18,10 @@
 //! the step). The probe sends each command itself and logs it with its time (UTC) and its
 //! result. It logs each received MRP message with its type, its identifier and the size of its
 //! encoded payload in bytes, and each change of the now playing value and of the volume. It
-//! asks what happened only where no command can tell. The steps:
+//! asks what happened only where no command can tell. The probe has only the MRP connection,
+//! so Home and Back are pressed by hand: a button that the probe sends would change the
+//! messages that the two runs compare. Step 4 sets shuffle, repeat, the like and the subtitles
+//! back to the values from before the step when the device reported them. The steps:
 //!
 //! 1. Connect, the first now playing value, then no call for the idle time.
 //! 2. Now playing in the TV app, Music and an app of another company: the item, its image, an item
@@ -800,6 +803,15 @@ async fn step_background(probe: &mut Probe) -> Res<()> {
 
 /// The commands of step 4 for the app at `index` of [`APPS`].
 async fn commands(probe: &Probe, client: &Client, index: usize) {
+    // The modes before the commands, to set them back at the end.
+    let (shuffle, repeat) = {
+        let now_playing = client.now_playing();
+        let np = now_playing.borrow();
+        (
+            np.shuffle.filter(|mode| *mode != ShuffleMode::Unknown),
+            np.repeat.filter(|mode| *mode != RepeatMode::Unknown),
+        )
+    };
     probe
         .cmd("command(Pause)", client.command(Command::Pause))
         .await;
@@ -851,35 +863,54 @@ async fn commands(probe: &Probe, client: &Client, index: usize) {
         probe
             .cmd("set_shuffle(Off)", client.set_shuffle(ShuffleMode::Off))
             .await;
+        match shuffle {
+            Some(ShuffleMode::Off) => {}
+            Some(mode) => {
+                let name = format!("set_shuffle({mode:?}), back");
+                probe.cmd(&name, client.set_shuffle(mode)).await;
+            }
+            None => probe.line("OLD VALUE NOT KNOWN shuffle: left at Off"),
+        }
         probe
             .cmd("set_repeat(All)", client.set_repeat(RepeatMode::All))
             .await;
         probe
             .cmd("set_repeat(Off)", client.set_repeat(RepeatMode::Off))
             .await;
+        match repeat {
+            Some(RepeatMode::Off) => {}
+            Some(mode) => {
+                let name = format!("set_repeat({mode:?}), back");
+                probe.cmd(&name, client.set_repeat(mode)).await;
+            }
+            None => probe.line("OLD VALUE NOT KNOWN repeat: left at Off"),
+        }
         probe
             .cmd("play_queue_item(0)", client.play_queue_item(0))
             .await;
     }
 
+    // The like belongs to the item, so its old value is read here, after the item changes.
     let np = client.now_playing().borrow().clone();
     if np.listed(Command::LikeTrack) == Some(true) {
         probe.cmd("set_liked(true)", client.set_liked(true)).await;
         probe.cmd("set_liked(false)", client.set_liked(false)).await;
+        match np.liked {
+            Some(true) => {
+                probe
+                    .cmd("set_liked(true), back", client.set_liked(true))
+                    .await;
+            }
+            Some(false) => {}
+            None => probe.line("OLD VALUE NOT KNOWN liked: left at false"),
+        }
     } else {
         probe.line("NOT LISTED LikeTrack: set_liked not sent");
     }
-    match np.rating_range {
-        Some((_, max)) if np.listed(Command::RateTrack) == Some(true) => {
-            probe
-                .cmd(&format!("set_rating({max})"), client.set_rating(max))
-                .await;
-        }
-        _ => probe.line("NOT LISTED RateTrack: set_rating not sent"),
-    }
 }
 
-/// Changes the audio language and back, then turns subtitles on and off.
+/// Changes the audio language and back, then turns subtitles on and off and sets the
+/// subtitle language back.
 async fn languages(probe: &Probe, client: &Client) {
     let np = client.now_playing().borrow().clone();
     let current = np.audio_language.as_ref();
@@ -901,6 +932,18 @@ async fn languages(probe: &Probe, client: &Client) {
             probe
                 .cmd("disable_subtitles", client.disable_subtitles())
                 .await;
+            // No subtitle language means that subtitles were off.
+            match np.subtitle_language.as_ref() {
+                // The device refuses a command that turns on the automatic option.
+                Some(old) if old.is_auto() => {
+                    probe.line("OLD VALUE NOT SET BACK subtitles: automatic, left off");
+                }
+                Some(old) => {
+                    let name = format!("enable_language(subtitles {:?}), back", old.language_tag);
+                    probe.cmd(&name, client.enable_language(old)).await;
+                }
+                None => {}
+            }
         }
         None => probe.line("NOT LISTED subtitles: enable_language not sent"),
     }
@@ -937,20 +980,27 @@ async fn step_commands(probe: &mut Probe) -> Res<()> {
 
 async fn step_volume(probe: &mut Probe) -> Res<()> {
     let client = probe.ensure().await?;
-    say("The probe changes the volume a little and sets it back. Listen.");
+    say("The probe turns the volume down a little and sets it back. Listen.");
     probe.volume(&client);
     let level = client.volume().borrow().level;
-    // A small step away from the level, so the change shows but is not loud.
-    let target = level.map_or(0.3, |l| if l > 0.5 { l - 0.05 } else { l + 0.05 });
-    let name = format!("set_volume({target})");
-    probe.cmd(&name, client.set_volume(target)).await;
-    probe.volume(&client);
     if let Some(level) = level {
+        // A small step away from the level, down when there is room, so the change is not loud.
+        let target = if level >= 0.05 {
+            level - 0.05
+        } else {
+            level + 0.05
+        };
+        let name = format!("set_volume({target})");
+        probe.cmd(&name, client.set_volume(target)).await;
+        probe.volume(&client);
         let name = format!("set_volume({level}), back");
         probe.cmd(&name, client.set_volume(level)).await;
         probe.volume(&client);
+        probe.answer("Did the volume change for a moment?").await;
+    } else {
+        // No level to set back, so no volume is set.
+        probe.line("NOT SENT set_volume: the device gave no volume level");
     }
-    probe.answer("Did the volume change for a moment?").await;
     say("The probe mutes. Listen.");
     probe.cmd("set_muted(true)", client.set_muted(true)).await;
     probe.volume(&client);

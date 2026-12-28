@@ -641,6 +641,10 @@ impl Probe {
              Enter.",
         )
         .await;
+        self.answer("Did the tap open the item in focus? Type y or n, then press Enter.")
+            .await;
+        self.cmd("press Menu", client.press(HidCommand::Menu)).await;
+        self.record(Duration::from_secs(2)).await;
         ask(
             "Now open a search field by hand (for example the Search app) and put the focus in \
              the text field, so the on-screen keyboard shows. Make the field empty. Then press \

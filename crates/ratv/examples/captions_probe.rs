@@ -38,7 +38,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ratv::companion::opack::Encoder;
-use ratv::companion::{Client, Message, Outgoing};
+use ratv::companion::{Client, HidCommand, Message, Outgoing};
 use ratv::discovery::{ScanOptions, scan};
 use ratv::{AppleTv, ClientOptions, Endpoints};
 
@@ -401,6 +401,18 @@ impl Probe {
         self.finish(part, &format!("{result} ({state})"));
     }
 
+    /// Sends the Home button and writes the result to the results file.
+    async fn press_home(&self) {
+        let time = stamp().1;
+        let result = self.companion().press(HidCommand::Home).await;
+        println!("  sent press(Home)");
+        if let Ok(mut file) = self.file.lock() {
+            let _ = writeln!(file, "{time}  CALL press(Home): {result:?}");
+        }
+        // The now playing event of the Home Screen can come a moment later.
+        tokio::time::sleep(PREPARE_WAIT).await;
+    }
+
     /// Calls `toggle_captions` and writes the result to the results file. Returns true for
     /// `Ok`.
     async fn toggle(&self) -> bool {
@@ -415,17 +427,25 @@ impl Probe {
     }
 
     /// One call of `toggle_captions` in a place without an expected result: says what to do
-    /// first, records the caption state, the result and what the TV showed.
-    async fn noted(&mut self, part: &str, action: &str) {
+    /// first, records the caption state, the result and what the TV showed. With `home`, the
+    /// probe sends the Home button before the call.
+    async fn noted(&mut self, part: &str, action: &str, home: bool) {
+        let then = if home {
+            "the probe sends the Home button, calls toggle_captions"
+        } else {
+            "the probe calls toggle_captions"
+        };
         let key = ask(&format!(
             "PART {part}: toggle_captions\nDo this now: {action}\n\
-             Enter = it is done, the probe calls toggle_captions and waits 15 seconds. s + Enter \
-             = skip this part."
+             Enter = it is done, {then} and waits 15 seconds. s + Enter = skip this part."
         ))
         .await;
         if key == "s" {
             self.finish(part, "SKIP");
             return;
+        }
+        if home {
+            self.press_home().await;
         }
         // The now playing event of a new app can come a moment later.
         tokio::time::sleep(PREPARE_WAIT).await;
@@ -459,14 +479,15 @@ impl Probe {
         let key = ask("PART e: ToggleCaptions on the Home Screen\n\
              Do this now: stop the video and close the player app: press the TV button of the \
              remote two times, move to the player app, then swipe up on the remote until the \
-             app is gone. Then go to the Home Screen.\n\
-             Enter = it is done, the probe sends the message and waits 15 seconds. s + Enter = \
-             skip this part.")
+             app is gone.\n\
+             Enter = it is done, the probe sends the Home button to go to the Home Screen, \
+             sends the message and waits 15 seconds. s + Enter = skip this part.")
         .await;
         if key == "s" {
             self.finish("e", "SKIP");
             return;
         }
+        self.press_home().await;
         let before = self.captions();
         // The other state than the reported one; "YES" when no state is known.
         let text = if before == Some(true) { "NO" } else { "YES" };
@@ -668,6 +689,7 @@ async fn main() -> Res<()> {
                     part,
                     "open another player app (not the TV app), for example HBO Max or Disney+, \
                      and start a video in full screen.",
+                    false,
                 )
                 .await;
         }
@@ -676,7 +698,8 @@ async fn main() -> Res<()> {
                 "lib-home",
                 "stop the video and close the player app: press the TV button of the remote two \
                  times, move to the player app, then swipe up on the remote until the app is \
-                 gone. Then go to the Home Screen.",
+                 gone.",
+                true,
             )
             .await;
     }
@@ -698,6 +721,5 @@ async fn main() -> Res<()> {
 
     println!("\nResults: {}", results.display());
     println!("Log:     {}", log.display());
-    println!("Give the path of the results file to the assistant");
     Ok(())
 }

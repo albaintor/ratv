@@ -6,7 +6,8 @@
 //! ```
 //!
 //! Commands: `up`, `down`, `left`, `right`, `select`, `menu`, `home`, `play_pause`,
-//! `volume_up`, `volume_down`, `on`, `off`, `apps`, `state`, `launch=<bundle id>`.
+//! `volume_up`, `volume_down`, `on`, `off`, `apps`, `app_details`, `state`,
+//! `launch=<bundle id>`.
 //! The port is the one of the `_companion-link._tcp` service.
 //! Set `RUST_LOG=ratv=trace` to log messages.
 

@@ -32,7 +32,7 @@ use std::io::Write as _;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use ratv::companion::Event;
+use ratv::companion::{Event, HidCommand};
 use ratv::discovery::{ScanOptions, scan};
 use ratv::{AppleTv, ClientOptions, Endpoints, Error};
 use tokio::sync::broadcast::{Receiver, error::RecvError};
@@ -201,6 +201,14 @@ impl Probe {
         self.sent(&time, "clear_text()", &result)
     }
 
+    /// Sends the Back button (`Menu`). Returns true when the call succeeded.
+    async fn back(&self) -> bool {
+        let time = stamp().1;
+        let companion = self.tv.companion().expect("checked after the connect");
+        let result = companion.press(HidCommand::Menu).await;
+        self.sent(&time, "press(Menu)", &result)
+    }
+
     /// Waits a short time, reads `text` and `text_field`, and checks them against `expect`.
     /// Returns the result of the check and the text that was read.
     async fn read(&self, expect: Expect<'_>) -> (bool, Option<String>) {
@@ -287,19 +295,21 @@ impl Probe {
         found
     }
 
-    /// Tells the owner to leave `screen` with the Back button, waits for the stop event, then
-    /// tells the owner to open it again and waits for the start event. Returns true when both
-    /// events came.
+    /// Leaves `screen` with a sent Back button and waits for the stop event, then tells the
+    /// owner to open it again and waits for the start event. Returns true when both events
+    /// came.
     async fn leave_and_open(&self, screen: &str) -> bool {
-        self.enter(&format!(
-            "leave the {screen} with the Back button of the remote."
+        ask(&format!(
+            "Next: the probe sends the Back button (Menu) to leave the {screen}. Do not \
+             press it yourself.\nEnter = send it."
         ))
         .await;
         let mut events = self.events();
+        self.back().await;
         let stopped = self
             .wait_event(
                 &mut events,
-                &format!("NOW leave the {screen} with the Back button of the remote."),
+                &format!("The probe sent the Back button (Menu) to leave the {screen}."),
                 Event::TextInputStopped,
                 EVENT_WAIT,
             )
@@ -428,9 +438,9 @@ impl Probe {
                 "delete an emoji, read the text that the device reports",
                 "Prepare: Search in the TV app is open and the search field has focus.\n\
                  The step: sets \"ok\" followed by one smiley emoji and deletes the last \
-                 character. After your answer, the probe tells you to leave the Search \
-                 screen with the Back button of the remote and to open Search again. It \
-                 then reads the text that the device reports: it must be \"ok\".\n\
+                 character. After your answer, the probe sends the Back button (Menu) to \
+                 leave the Search screen and tells you to open Search again. It then reads \
+                 the text that the device reports: it must be \"ok\".\n\
                  Watch: the text in the field on the TV.",
             )
             .await
@@ -449,9 +459,9 @@ impl Probe {
                 "delete all text on the TV keyboard, read the text that the device reports",
                 "Prepare: Search in the TV app is open and the search field has focus.\n\
                  The step: after Enter, the probe tells you to delete all text with the \
-                 delete key of the keyboard on the TV, then to leave the Search screen with \
-                 the Back button of the remote and to open Search again. It then reads the \
-                 text that the device reports: it must be empty.\n\
+                 delete key of the keyboard on the TV. It then sends the Back button (Menu) \
+                 to leave the Search screen and tells you to open Search again. It then \
+                 reads the text that the device reports: it must be empty.\n\
                  Watch: the text in the field on the TV.",
             )
             .await
@@ -665,19 +675,20 @@ impl Probe {
                 "leave the screen of the field",
                 &format!(
                     "Prepare: the same field, keyboard open. Do not leave it yet.\n\
-                     The step: after Enter, the probe tells you to leave the {screen} with \
-                     the Back button of the remote. Submit nothing. It waits for the stop \
-                     event and reads: no field must have focus.\n\
+                     The step: after Enter, the probe sends the Back button (Menu) to \
+                     leave the {screen}. Do not press it yourself. Submit nothing. It waits \
+                     for the stop event and reads: no field must have focus.\n\
                      Watch: the TV shows the screen before the {screen}."
                 ),
             )
             .await
         {
             let mut events = self.events();
+            self.back().await;
             let found = self
                 .wait_event(
                     &mut events,
-                    &format!("NOW leave the {screen} with the Back button of the remote."),
+                    &format!("The probe sent the Back button (Menu) to leave the {screen}."),
                     Event::TextInputStopped,
                     EVENT_WAIT,
                 )
