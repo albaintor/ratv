@@ -8,7 +8,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use ratv::{Credentials, ExposeSecret};
 
 /// Reads credentials written by [`write`].
-#[allow(dead_code)]
+#[allow(dead_code, reason = "each example uses only some of these")]
 pub(crate) fn load(path: &str) -> Result<Credentials, Box<dyn std::error::Error>> {
     let text = std::fs::read_to_string(path)?;
     Ok(text.parse().map_err(|_| "invalid credentials file")?)
@@ -16,7 +16,7 @@ pub(crate) fn load(path: &str) -> Result<Credentials, Box<dyn std::error::Error>
 
 /// Creates a new file that only the owner can read. Fails if the file
 /// exists.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "each example uses only some of these")]
 pub(crate) fn create(path: &str) -> std::io::Result<File> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
@@ -26,7 +26,7 @@ pub(crate) fn create(path: &str) -> std::io::Result<File> {
 }
 
 /// Writes credentials to a file from [`create`].
-#[allow(dead_code)]
+#[allow(dead_code, reason = "each example uses only some of these")]
 pub(crate) fn write(mut file: File, credentials: &Credentials) -> std::io::Result<()> {
     file.write_all(credentials.to_secret_string().expose_secret().as_bytes())
 }

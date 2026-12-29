@@ -7,7 +7,7 @@ pub const HEADER_LEN: usize = 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FrameType(pub u8);
 
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 impl FrameType {
     pub const NO_OP: Self = Self(1);
     pub const PAIR_SETUP_START: Self = Self(3);

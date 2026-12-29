@@ -1,7 +1,7 @@
 //! Checks allocations on hot paths. A test fails if a change adds
 //! allocations. The counter is per thread.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "tests may unwrap")]
 
 use std::hint::black_box;
 

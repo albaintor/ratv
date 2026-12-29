@@ -31,8 +31,7 @@ const DEVICE_LTSK: [u8; 32] = [0x42; 32];
 const PIN: &str = "0428";
 
 #[derive(Default, Debug)]
-// Test flags and results, not a state machine.
-#[allow(clippy::struct_excessive_bools)]
+#[allow(clippy::struct_excessive_bools, reason = "test flags and results, not a state machine")]
 struct Log {
     hid: Vec<(i64, i64)>,
     /// Codes of the `_mcc` and `MediaControlCommand` media commands, without
@@ -1562,7 +1561,7 @@ fn empty(e: &mut Encoder<'_>) {
 /// [`Log::device_requests`], [`Log::text_events`], [`Log::media_events`],
 /// [`Log::captions_events`] and released held answers when the test asks for
 /// them. Counts the close of the client in [`Log::closes`].
-#[allow(clippy::too_many_lines)]
+#[allow(clippy::too_many_lines, reason = "one function that answers each kind of request")]
 async fn device_session(
     mut s: impl DeviceIo,
     controller: PairedController,

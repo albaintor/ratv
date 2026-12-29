@@ -17,8 +17,11 @@
 //! Results go to `docs/handover-files/mute-probe/<date>T<time>Z.txt`. Do not commit them.
 //! Set `RUST_LOG=ratv=trace` to log messages.
 
-// A test tool: lints that only matter for library code are off.
-#![allow(clippy::pedantic, clippy::nursery)]
+#![allow(
+    clippy::pedantic,
+    clippy::nursery,
+    reason = "a test tool: lints that only matter for library code are off"
+)]
 
 #[path = "common/credentials.rs"]
 mod credentials;

@@ -1,12 +1,19 @@
 //! End-to-end tests of `AppleTv` against a fake MRP device and a fake
 //! Companion device at the same time.
 
-// Fake devices may panic and write without a time limit.
-#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::disallowed_methods,
+    reason = "fake devices may panic and write without a time limit"
+)]
 
 // Each fake is in its own module, so equal names do not clash. The tests are
 // in a child module, which can use the private items of both.
-#[allow(dead_code, unused_imports)]
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "each test file uses only some of these"
+)]
 mod mrp_device {
     include!("support/mrp_device.rs");
 

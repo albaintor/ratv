@@ -1,6 +1,6 @@
 //! Session cipher seal and open.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "benchmarks may unwrap")]
 
 use std::hint::black_box;
 

@@ -27,7 +27,7 @@ impl VoiceEncoder {
     /// Creates an encoder for speech.
     #[must_use]
     pub fn new() -> Self {
-        #[allow(clippy::cast_possible_wrap)]
+        #[allow(clippy::cast_possible_wrap, reason = "the sample rate is 16 kHz")]
         let mut encoder = OpusEncoder::new(VOICE_SAMPLE_RATE as i32, 1, Application::Voip)
             .expect("16 kHz mono is a valid Opus configuration");
         encoder.bitrate_bps = BITRATE;

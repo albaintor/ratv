@@ -170,7 +170,7 @@ impl PinPrompt {
 /// Remote control key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub enum Key {
     Up,
     Down,
@@ -1369,7 +1369,7 @@ impl AppleTv {
     /// after a plain skip.
     pub async fn skip(&self, seconds: f64) -> Result<(), Error> {
         // MRP sends a 32-bit float. Checked here, so all ways behave the same.
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(clippy::cast_possible_truncation, reason = "MRP sends a 32-bit float")]
         crate::finite(f64::from(seconds as f32), Argument::Seconds)?;
         self.wait_for_commands().await;
         let Some(view) = self.paused_view() else {

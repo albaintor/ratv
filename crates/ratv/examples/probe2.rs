@@ -22,8 +22,11 @@
 //! dummy text into the password field of step 8.
 //! Lines that start with `RESULT` after the time hold the answers of steps 8 and 9.
 
-// A test tool: lints that only matter for library code are off.
-#![allow(clippy::pedantic, clippy::nursery)]
+#![allow(
+    clippy::pedantic,
+    clippy::nursery,
+    reason = "a test tool: lints that only matter for library code are off"
+)]
 
 #[path = "common/credentials.rs"]
 mod credentials;
@@ -1133,7 +1136,10 @@ impl Probe {
     }
 
     /// Sends one edit to the session of `field`, records for 3 s and reads the field again.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a test tool: the arguments are not grouped"
+    )]
     async fn edit_and_read(
         &mut self,
         client: &Client,

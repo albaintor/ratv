@@ -11,7 +11,7 @@
 //! under another name. A bracket in a string or in a comment inside the call
 //! counts as code. Unit tests in `src/` are not checked.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "tests may unwrap")]
 
 use std::path::{Path, PathBuf};
 

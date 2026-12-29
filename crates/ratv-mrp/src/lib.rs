@@ -37,7 +37,8 @@ mod volume;
     clippy::all,
     clippy::pedantic,
     clippy::nursery,
-    rustdoc::all
+    rustdoc::all,
+    reason = "generated code"
 )]
 pub mod proto {
     include!("generated.rs");

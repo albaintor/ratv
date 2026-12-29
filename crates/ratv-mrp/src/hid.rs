@@ -8,7 +8,7 @@ const CONSUMER: u32 = 0x0c;
 /// Remote button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub enum Button {
     Up,
     Down,

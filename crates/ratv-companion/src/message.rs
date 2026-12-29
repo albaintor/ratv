@@ -307,7 +307,7 @@ impl Outgoing for TvRemoteSessionStop {
 /// HID button.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub enum HidCommand {
     Up = 1,
     Down = 2,
@@ -391,7 +391,7 @@ impl Outgoing for HidClick {
 /// Media control command. Sent as is, it is the legacy form (`_mcc`);
 /// [`MediaControlCommand`] sends it in the status form.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub enum MediaControl {
     Play,
     Pause,
@@ -423,7 +423,7 @@ pub enum MediaControl {
 
 /// Caption setting of [`MediaControl::SetCaptionSettings`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub enum CaptionSetting {
     Unknown = 0,
     Auto = 1,
@@ -588,7 +588,7 @@ pub fn volume_response(msg: &Message<'_>) -> Result<f64, Error> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct MediaControlFlags(pub u32);
 
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 impl MediaControlFlags {
     pub const PLAY: Self = Self(0x0001);
     pub const PAUSE: Self = Self(0x0002);
@@ -928,7 +928,7 @@ impl Outgoing for FetchAttentionState {
 
 /// Device power/attention state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 #[non_exhaustive]
 pub enum AttentionState {
     Unknown,
@@ -1070,7 +1070,7 @@ impl Outgoing for FetchSupportedActions {
 }
 
 /// Event names for [`Interest`].
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub mod event {
     pub const MEDIA_CONTROL: &str = "_iMC";
     /// Flags event of the status form, with the flags in the
@@ -2052,7 +2052,10 @@ mod tests {
                     e.dict(keys.len(), |e| {
                         for (i, (k, v)) in keys.iter().enumerate() {
                             if first_as_f32 && i == 0 {
-                                #[allow(clippy::cast_possible_truncation)]
+                                #[allow(
+                                    clippy::cast_possible_truncation,
+                                    reason = "the test sends this value as `f32`"
+                                )]
                                 e.str(k).float32(*v as f32);
                             } else {
                                 e.str(k).float(*v);

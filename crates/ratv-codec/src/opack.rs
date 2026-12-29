@@ -112,7 +112,10 @@ impl Value<'_> {
     pub const fn as_f64(&self) -> Option<f64> {
         match *self {
             Value::Float(v) => Some(v),
-            #[allow(clippy::cast_precision_loss)]
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "the function converts integers to `f64`"
+            )]
             Value::Int(v) => Some(v as f64),
             _ => None,
         }
@@ -288,7 +291,11 @@ impl<'b> Encoder<'b> {
     #[inline]
     #[cfg_attr(
         not(debug_assertions),
-        expect(clippy::unused_self, clippy::needless_pass_by_ref_mut)
+        expect(
+            clippy::unused_self,
+            clippy::needless_pass_by_ref_mut,
+            reason = "`count` does nothing in release builds"
+        )
     )]
     const fn count(&mut self) {
         #[cfg(debug_assertions)]
@@ -457,7 +464,13 @@ impl<'b> Encoder<'b> {
 
     /// `f` must write `per_item` values for each of the `len` items. This is
     /// checked in debug builds only.
-    #[cfg_attr(not(debug_assertions), expect(unused_variables))]
+    #[cfg_attr(
+        not(debug_assertions),
+        expect(
+            unused_variables,
+            reason = "`per_item` is checked in debug builds only"
+        )
+    )]
     fn container(
         &mut self,
         base: u8,
@@ -954,7 +967,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::similar_names)]
+    #[allow(
+        clippy::similar_names,
+        reason = "each name has the length of its string"
+    )]
     fn strings() {
         assert_eq!(enc(&s("a")), [0x41, 0x61]);
         assert_eq!(enc(&s("abc")), [0x43, 0x61, 0x62, 0x63]);

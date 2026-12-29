@@ -11,7 +11,7 @@
 use std::borrow::Cow;
 
 /// Item types used in HAP pairing.
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub mod tag {
     pub const METHOD: u8 = 0x00;
     pub const IDENTIFIER: u8 = 0x01;

@@ -1,7 +1,10 @@
 //! End-to-end tests against a fake Apple TV over an in-memory stream.
 
-// Fake devices may panic and write without a time limit.
-#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::disallowed_methods,
+    reason = "fake devices may panic and write without a time limit"
+)]
 
 include!("support/companion_device.rs");
 
@@ -933,7 +936,10 @@ async fn no_text_field() {
 /// `text_input::payload` reads them from a text event and from a `_tiStart`
 /// answer.
 #[test]
-#[allow(clippy::too_many_lines)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one test that checks each part of the payload"
+)]
 fn fake_text_payload_has_the_chosen_parts() {
     use ratv_companion::text_input::{TextPayload, payload};
 
@@ -9113,7 +9119,10 @@ async fn ti_stopped_event_drops_the_kept_field() {
 /// A `_tiC` event of the device replaces the parts of the kept field that
 /// its payload has. A read right after the event sees the new state.
 #[tokio::test]
-#[allow(clippy::too_many_lines)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one session that sends each kind of payload"
+)]
 async fn ti_c_event_changes_the_kept_field() {
     let (client, log) = connect_with_field(field_payload("ab", "cd")).await;
     let mut events = client.events();

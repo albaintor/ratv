@@ -23,8 +23,11 @@
 //! text of step 6. Step 4 makes its Siri audio once with the macOS `say` and `afconvert` tools,
 //! in the same folder. `RUST_LOG` sets the filter of the log; the default is `ratv=trace`.
 
-// A test tool: lints that only matter for library code are off.
-#![allow(clippy::pedantic, clippy::nursery)]
+#![allow(
+    clippy::pedantic,
+    clippy::nursery,
+    reason = "a test tool: lints that only matter for library code are off"
+)]
 
 #[path = "common/caf.rs"]
 mod caf;

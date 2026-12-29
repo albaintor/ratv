@@ -62,8 +62,7 @@ async fn count_close<S: tokio::io::AsyncWrite + Unpin>(s: &mut S, eof: bool, log
 /// Only counts that a test waits for are reliable: the fake counts a close
 /// after a short probe, see [`client_waits_for_close`]. Closes that end after
 /// the drop are not checked. [`Fake::assert_closes`] waits for them.
-// Each flag is a separate fact about the test.
-#[allow(clippy::struct_excessive_bools)]
+#[allow(clippy::struct_excessive_bools, reason = "each flag is a separate fact about the test")]
 #[derive(Default, Debug, Clone, Copy)]
 struct ClientCloses {
     graceful: usize,

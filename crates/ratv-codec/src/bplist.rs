@@ -122,7 +122,10 @@ impl<'a> Value<'a> {
 
     /// Number as `f64`. Integers are converted.
     #[must_use]
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "the function converts integers to `f64`"
+    )]
     pub const fn as_f64(&self) -> Option<f64> {
         match *self {
             Value::Real(v) => Some(v),

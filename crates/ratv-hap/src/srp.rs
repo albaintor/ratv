@@ -141,7 +141,10 @@ impl SrpClient {
     /// Runs the client computation.
     ///
     /// `salt` and `b_pub` come from the device, `a_private` must be random.
-    #[allow(clippy::many_single_char_names)]
+    #[allow(
+        clippy::many_single_char_names,
+        reason = "names follow the SRP specification"
+    )]
     pub fn new(
         password: &[u8],
         salt: &[u8],

@@ -14,8 +14,11 @@
 //! Results go to `docs/handover-files/media-control-probe/results.txt`, and the messages
 //! (`tracing` at trace level) to `results.log` in the same folder. Do not commit them.
 
-// A test tool: lints that only matter for library code are off.
-#![allow(clippy::pedantic, clippy::nursery)]
+#![allow(
+    clippy::pedantic,
+    clippy::nursery,
+    reason = "a test tool: lints that only matter for library code are off"
+)]
 
 #[path = "common/credentials.rs"]
 mod credentials;

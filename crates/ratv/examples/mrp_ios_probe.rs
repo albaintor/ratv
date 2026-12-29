@@ -38,8 +38,11 @@
 //! The results file is appended to. Do not commit it.
 //! Set `RUST_LOG=ratv=trace` to log messages.
 
-// A test tool: lints that only matter for library code are off.
-#![allow(clippy::pedantic, clippy::nursery)]
+#![allow(
+    clippy::pedantic,
+    clippy::nursery,
+    reason = "a test tool: lints that only matter for library code are off"
+)]
 
 #[path = "common/caf.rs"]
 mod caf;

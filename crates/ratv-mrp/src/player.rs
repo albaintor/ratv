@@ -2176,7 +2176,10 @@ mod tests {
         assert!(!option("sv").is_auto());
     }
 
-    #[allow(clippy::unnecessary_wraps)]
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "most callers set an `Option` field"
+    )]
     fn path(bundle: &str, player: Option<&str>) -> Option<PlayerPath> {
         Some(PlayerPath {
             origin: None,

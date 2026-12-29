@@ -20,8 +20,11 @@
 //! messages. Do not commit them. Put them and the image folder under `docs/handover-files/`,
 //! which git ignores.
 
-// A test tool: lints that only matter for library code are off.
-#![allow(clippy::pedantic, clippy::nursery)]
+#![allow(
+    clippy::pedantic,
+    clippy::nursery,
+    reason = "a test tool: lints that only matter for library code are off"
+)]
 
 #[path = "common/credentials.rs"]
 mod credentials;

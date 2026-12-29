@@ -116,7 +116,8 @@ All crates of the workspace, the seven library crates and `proto-gen`, SHALL for
 code and non-ASCII identifiers. They SHALL warn on missing docs, unreachable `pub` items, the
 lint group `rust_2018_idioms`, unneeded path qualifiers (`unused_qualifications`), the clippy
 groups `pedantic`, `nursery` and `cargo`, and on `unwrap`, `dbg!`, `todo!`, `unimplemented!`,
-`unreachable!` and `exit`. The fuzz crate is its own workspace and does not use these lints.
+`unreachable!` and `exit`, and on an `allow` or `expect` attribute without a `reason`. The fuzz
+crate is its own workspace and does not use these lints.
 
 #### Scenario: Unwrap in library code
 - **WHEN** library code calls `unwrap` outside a test

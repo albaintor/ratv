@@ -29,8 +29,7 @@ const CLIENT_ID: &[u8] = b"client-1";
 /// Starts with 0, so a logged whole number cannot match it by chance.
 const PIN: &str = "0428";
 
-// Each flag is a separate fake device setting.
-#[allow(clippy::struct_excessive_bools)]
+#[allow(clippy::struct_excessive_bools, reason = "test flags and results, not a state machine")]
 #[derive(Default, Debug)]
 struct Log {
     /// `deviceID` and `macAddress` of each event SETUP.
@@ -675,7 +674,7 @@ fn queue_reply(env: &Envelope, id: Option<&str>, log: &Arc<Watched<Log>>) -> Opt
     }
     drop(l);
     // Only artwork requests get an image, like on a real device.
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_possible_truncation, reason = "the tests ask for small widths")]
     let item = if artwork {
         proto::ContentItem {
             identifier: Some("video-1".into()),

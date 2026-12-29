@@ -26,7 +26,7 @@ pub fn hkdf_sha512<const N: usize>(salt: &[u8], info: &[u8], ikm: &[u8]) -> [u8;
 }
 
 /// Salt and info labels.
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 pub mod label {
     pub const PAIR_SETUP_ENCRYPT_SALT: &[u8] = b"Pair-Setup-Encrypt-Salt";
     pub const PAIR_SETUP_ENCRYPT_INFO: &[u8] = b"Pair-Setup-Encrypt-Info";

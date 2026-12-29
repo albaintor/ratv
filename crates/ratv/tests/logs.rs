@@ -6,12 +6,19 @@
 //! One test in its own binary: no other test thread can register a log
 //! callsite while the capture starts, which could turn it off.
 
-// Fake devices may panic and write without a time limit.
-#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::disallowed_methods,
+    reason = "fake devices may panic and write without a time limit"
+)]
 
 // Each fake is in its own module, so equal names do not clash. The test is
 // in a child module, which can use the private items of both.
-#[allow(dead_code, unused_imports)]
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "each test file uses only some of these"
+)]
 mod mrp_device {
     include!("support/mrp_device.rs");
 

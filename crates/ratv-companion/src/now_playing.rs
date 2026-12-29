@@ -28,7 +28,7 @@ impl Outgoing for FetchNowPlaying {
 
 /// Playback state. Same values as in MRP.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 #[non_exhaustive]
 pub enum PlaybackState {
     Unknown,
@@ -124,8 +124,10 @@ impl NowPlaying {
             changed |= set(&mut self.state, Some(PlaybackState::from_code(v)));
         }
         if let Some(v) = field(objects, root, "playbackRate").and_then(number) {
-            // Rates are small, so `f32` keeps them exact enough.
-            #[allow(clippy::cast_possible_truncation)]
+            #[allow(
+                clippy::cast_possible_truncation,
+                reason = "rates are small, so `f32` keeps them exact enough"
+            )]
             let rate = v as f32;
             // NaN is never equal to itself, so it would count as a change
             // each time. A rate that is not finite is not known.
@@ -263,8 +265,10 @@ const fn finite(v: Option<f64>) -> Option<f64> {
 const fn number(v: &P<'_>) -> Option<f64> {
     match *v {
         P::Real(f) => Some(f),
-        // Values are small, so the conversion is exact.
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "values are small, so the conversion is exact"
+        )]
         P::Int(i) => Some(i as f64),
         _ => None,
     }

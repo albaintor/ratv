@@ -1,6 +1,6 @@
 //! MRP `SET_STATE` encode, decode and now-playing update, and a command as the client sends it.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, reason = "benchmarks may unwrap")]
 
 use std::hint::black_box;
 

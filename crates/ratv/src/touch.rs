@@ -35,8 +35,11 @@ pub(crate) fn clock_ns() -> u64 {
 
 /// Coordinate in units of the touch area. `v` is limited to 0.0 to 1.0 and
 /// the result is cut toward zero. NaN gives 0.
-// Limited to the area, so the cast only cuts the fraction.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "limited to the area, so the cast only cuts the fraction"
+)]
 pub(crate) fn units(v: f64) -> u16 {
     (v.clamp(0.0, 1.0) * f64::from(AREA)) as u16
 }
@@ -225,8 +228,11 @@ where
     Fut: Future<Output = Result<(), Error>>,
     L: FnMut(u16, u16),
 {
-    // Limited, so the cast only cuts the fraction. NaN gives 0.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "limited, so the cast only cuts the fraction, and NaN gives 0"
+    )]
     let total = (distance.clamp(0.0, MAX_DISTANCE) * f64::from(AREA)) as u32;
     let moves = u32::try_from(duration.as_millis() / STEP.as_millis())
         .unwrap_or(u32::MAX)
@@ -237,8 +243,10 @@ where
     while covered < total {
         let len = (total - covered).min(STROKE);
         covered += len;
-        // At most `moves`, so it fits.
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "at most `moves`, so it fits"
+        )]
         let end = (u64::from(moves) * u64::from(covered) / u64::from(total)) as u32;
         let count = end - done;
         done = end;
@@ -246,8 +254,7 @@ where
         finger.send(&mut send, at, TouchPhase::Began).await?;
         for i in 1..=count {
             tokio::time::sleep(STEP).await;
-            // At most `len`, so it fits.
-            #[allow(clippy::cast_possible_truncation)]
+            #[allow(clippy::cast_possible_truncation, reason = "at most `len`, so it fits")]
             let offset = (u64::from(len) * u64::from(i) / u64::from(count)) as u16;
             at = direction.point(offset);
             finger.send(&mut send, at, TouchPhase::Moved).await?;

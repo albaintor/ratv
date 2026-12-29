@@ -822,8 +822,10 @@ const FORM_STATUS: u8 = 1;
 const FORM_LEGACY: u8 = 2;
 
 #[derive(Default)]
-// Facts about the session for the close, not a state machine.
-#[allow(clippy::struct_excessive_bools)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "facts about the session for the close, not a state machine"
+)]
 struct Outbox {
     /// OPACK payloads to send, each after its length as `u32` little endian.
     buf: Vec<u8>,
@@ -2040,8 +2042,11 @@ impl Client {
     /// Sends an event (no response). `Ok` only means that the event was
     /// queued. Fails with [`Error::Closed`], [`Error::QueueFull`] or a too
     /// large event ([`Error::is_too_large`]); then it was not sent.
-    // Async, so waiting for queue space can be added without an API change.
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "async, so waiting for queue space can be added without an API change"
+    )]
     pub async fn send_event<M: Outgoing + Sync>(&self, msg: &M) -> Result<(), Error> {
         self.queue_event(msg, false)
     }
@@ -2819,8 +2824,10 @@ impl Client {
         let reply = self.media_request(MediaControl::GetVolume).await?;
         let msg = Message::decode(&reply)?;
         let volume = message::volume_response(&msg)?;
-        // Volume is 0.0 to 1.0, so f32 is exact enough.
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "volume is 0.0 to 1.0, so `f32` is exact enough"
+        )]
         let volume = volume as f32;
         // A finite f64 can be too large for f32.
         if !volume.is_finite() {

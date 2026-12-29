@@ -537,8 +537,7 @@ impl Siri {
             }
             let sizes = &self.sizes[self.sent_sizes..self.sent_sizes + n];
             let len: usize = sizes.iter().map(|&s| usize::from(s)).sum();
-            // `n` is at most 5.
-            #[allow(clippy::cast_possible_truncation)]
+            #[allow(clippy::cast_possible_truncation, reason = "`n` is at most 5")]
             let count = n as u32;
             let data = &self.data[self.sent_bytes..self.sent_bytes + len];
             let levels = &self.levels[self.sent_sizes..self.sent_sizes + n];
@@ -599,8 +598,10 @@ fn event_level(levels: &[u64], gain: f32) -> f32 {
         }
         squares += level;
     }
-    // Both are far below 2^53, so the casts are exact.
-    #[allow(clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "both are far below 2^53, so the casts are exact"
+    )]
     let mean = squares as f64 / (levels.len() * FRAME) as f64;
     (mean.sqrt() / 32_768.0).min(1.0) as f32
 }

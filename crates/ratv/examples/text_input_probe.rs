@@ -19,8 +19,11 @@
 //! (`tracing` at trace level) to `results-library.log` in the same folder. Both files hold the
 //! text of the fields. Do not commit them.
 
-// A test tool: lints that only matter for library code are off.
-#![allow(clippy::pedantic, clippy::nursery)]
+#![allow(
+    clippy::pedantic,
+    clippy::nursery,
+    reason = "a test tool: lints that only matter for library code are off"
+)]
 
 #[path = "common/credentials.rs"]
 mod credentials;

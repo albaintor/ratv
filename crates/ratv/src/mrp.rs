@@ -1226,8 +1226,11 @@ impl Client {
     /// The message gets a new UUID as its unique identifier and no request
     /// identifier. It is sent as given: no command options and no player
     /// path are added.
-    // Async, so waiting for queue space can be added without an API change.
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "async, so waiting for queue space can be added without an API change"
+    )]
     pub async fn send<P: Payload>(&self, msg: &P) -> Result<(), Error> {
         tracing::trace!(parent: &self.inner.span, kind = P::TYPE, "send");
         self.queue(msg, Answer::None, false).map(drop)
@@ -1236,8 +1239,11 @@ impl Client {
     /// Sends a message with a request identifier and does not wait for the
     /// answer. An answer goes to the receivers of
     /// [`messages`](Self::messages). Fails like [`send`](Self::send).
-    // Async like `send`.
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "async like `send`"
+    )]
     async fn send_with_id<P: Payload>(&self, msg: &P) -> Result<(), Error> {
         tracing::trace!(parent: &self.inner.span, kind = P::TYPE, "send with identifier");
         self.queue(msg, Answer::Ignored, false).map(drop)
@@ -1245,8 +1251,11 @@ impl Client {
 
     /// Sends a button up event. Skips the outbox size limit, so a held
     /// button is released also when the outbox is full.
-    // Async like `send`.
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "async like `send`"
+    )]
     async fn release(&self, button: Button) -> Result<(), Error> {
         let msg = button.event(false);
         tracing::trace!(parent: &self.inner.span, kind = proto::SendButtonEventMessage::TYPE, "release");
@@ -1342,8 +1351,11 @@ impl Client {
     /// The device does not answer, so `Ok` only means that the message was queued.
     /// Both events are queued together, so both are sent or neither: when it
     /// fails, no event of the button was queued.
-    // Async like `send`.
-    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    #[allow(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "async like `send`"
+    )]
     pub async fn press(&self, button: Button) -> Result<(), Error> {
         let (down, up) = (button.event(true), button.event(false));
         tracing::trace!(parent: &self.inner.span, kind = proto::SendButtonEventMessage::TYPE, "press");
@@ -1436,8 +1448,10 @@ impl Client {
     /// Skips `seconds` forward, or backward if negative. A value that is not
     /// finite as `f32` gives [`Error::InvalidArgument`].
     pub async fn skip(&self, seconds: f64) -> Result<(), Error> {
-        // The protocol field is a float.
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "the protocol field is a float"
+        )]
         let seconds = seconds as f32;
         crate::finite(f64::from(seconds), Argument::Seconds)?;
         self.run_command(messages::skip(seconds)).await
@@ -2208,8 +2222,10 @@ async fn run_inner(
                 // its path. Before the replies, so a caller sees the new state.
                 state.store_path(shared);
                 state.publish();
-                // `drain` keeps the capacity for the next read.
-                #[allow(clippy::iter_with_drain)]
+                #[allow(
+                    clippy::iter_with_drain,
+                    reason = "`drain` keeps the capacity for the next read"
+                )]
                 for env in received.drain(..) {
                     dispatch(env, shared, messages);
                 }

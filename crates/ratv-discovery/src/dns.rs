@@ -24,7 +24,7 @@ pub enum Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RecordType(pub u16);
 
-#[allow(missing_docs)]
+#[allow(missing_docs, reason = "each name says what the item is")]
 impl RecordType {
     pub const A: Self = Self(1);
     pub const PTR: Self = Self(12);
