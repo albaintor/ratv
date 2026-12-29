@@ -221,6 +221,9 @@ fn check_active(data: &[u8]) {
     };
     check_kept(active);
     check_path(active, "", 0);
+    // A name from the input, and an identifier that takes 10 bytes.
+    let name = active.client.bundle_identifier.as_deref();
+    check_path(active, name.unwrap_or_default(), -1);
     check_long_paths(active);
 }
 
