@@ -1,11 +1,18 @@
 //! MRP frames, envelopes, now-playing state and the field text for logs.
+//!
+//! The input is read two times. First as the player path of a message that
+//! makes an app and a player active (`check_active`): a short run does not
+//! find a frame that does this. Then as a list of frames.
+//!
+//! The inputs of a short run are too small for a player path at the size
+//! limit, so the target makes such paths itself (`check_long_paths`).
 #![no_main]
 
 use bytes::{Bytes, BytesMut};
 use libfuzzer_sys::fuzz_target;
 use ratv_mrp::proto::{
     Command, DeviceInfoMessage, NowPlayingClient, NowPlayingPlayer, Origin, PlayerPath,
-    RemoveClientMessage, RemovePlayerMessage, SendCommandMessage,
+    RemoveClientMessage, RemovePlayerMessage, SendCommandMessage, SetNowPlayingPlayerMessage,
 };
 use ratv_mrp::{
     ActivePlayer, ChapterJump, Envelope, Error, Fields, Header, MAX_PLAYER_PATH_LEN,
@@ -103,10 +110,9 @@ fn path_bytes(state: &NowPlayingState) -> Option<PlayerPathBytes> {
     PlayerPathBytes::new("", 0, state.active_player()?)
 }
 
-/// The encoded path of the active player, with a name and an identifier
-/// from the input.
-fn check_path(active: ActivePlayer<'_>, name: &str, identifier: i32) {
-    let path = PlayerPath {
+/// The path message of the active player with the given origin.
+fn player_path(active: ActivePlayer<'_>, name: &str, identifier: i32) -> PlayerPath {
+    PlayerPath {
         origin: Some(Origin {
             r#type: Some(2),
             display_name: Some(name.to_owned()),
@@ -115,7 +121,34 @@ fn check_path(active: ActivePlayer<'_>, name: &str, identifier: i32) {
         }),
         client: Some(active.client.clone()),
         player: active.player.cloned(),
+    }
+}
+
+/// Checks the path of the active player with two long names: the first one
+/// puts the path at `MAX_PLAYER_PATH_LEN`, the second one above it.
+fn check_long_paths(active: ActivePlayer<'_>) {
+    let base = path_len(&player_path(active, "", 0));
+    // A name of 128 bytes or more, up to the limit, adds its length and 2
+    // bytes: both the length of the name and the length of the origin take
+    // one more byte.
+    let Some(len) = MAX_PLAYER_PATH_LEN.checked_sub(base + 2) else {
+        return;
     };
+    if len < 128 {
+        return;
+    }
+    let name = "a".repeat(len + 1);
+    for (long, over) in [(&name[..len], false), (&name[..], true)] {
+        let path = path_len(&player_path(active, long, 0));
+        assert_eq!(path, MAX_PLAYER_PATH_LEN + usize::from(over));
+        check_path(active, long, 0);
+    }
+}
+
+/// The encoded path of the active player with the given origin name and
+/// identifier.
+fn check_path(active: ActivePlayer<'_>, name: &str, identifier: i32) {
+    let path = player_path(active, name, identifier);
     let bytes = PlayerPathBytes::new(name, identifier, active);
     assert_eq!(bytes.is_none(), path_len(&path) > MAX_PLAYER_PATH_LEN);
     let Some(bytes) = bytes else {
@@ -144,7 +177,55 @@ fn is_uuid(text: &str) -> bool {
         })
 }
 
+/// Appends `value` as a protobuf varint.
+fn put_varint(mut value: usize, out: &mut Vec<u8>) {
+    while value >= 0x80 {
+        out.push(value as u8 | 0x80);
+        value >>= 7;
+    }
+    out.push(value as u8);
+}
+
+/// Appends a protobuf field with a length: the key, the length and `bytes`.
+fn put_field(field: u32, bytes: &[u8], out: &mut Vec<u8>) {
+    put_varint((field as usize) << 3 | 2, out);
+    put_varint(bytes.len(), out);
+    out.extend_from_slice(bytes);
+}
+
+/// Reads `data` as the player path of a `SetNowPlayingPlayerMessage`. This
+/// message makes the app and the player of the path active. Then checks the
+/// kept messages and the paths. A short run does not find a frame that
+/// makes an app active.
+fn check_active(data: &[u8]) {
+    type Message = SetNowPlayingPlayerMessage;
+    let mut payload = Vec::with_capacity(data.len() + 4);
+    // Field 1 is the player path.
+    put_field(1, data, &mut payload);
+    // Field 1 of the frame is the message type, a varint.
+    let mut body = vec![0x08];
+    put_varint(Message::TYPE as usize, &mut body);
+    put_field(Message::FIELD, &payload, &mut body);
+    let mut frame = Vec::with_capacity(body.len() + 3);
+    put_varint(body.len(), &mut frame);
+    frame.extend_from_slice(&body);
+    let Some(Ok(env)) = frames(Bytes::from(frame)).next() else {
+        return;
+    };
+    let mut state = NowPlayingState::new();
+    if state.apply(&env).is_err() {
+        return;
+    }
+    let Some(active) = state.active_player() else {
+        return;
+    };
+    check_kept(active);
+    check_path(active, "", 0);
+    check_long_paths(active);
+}
+
 fuzz_target!(|data: &[u8]| {
+    check_active(data);
     let mut state = NowPlayingState::new();
     let mut volume = VolumeState::new();
     // The last device info that `apply` took.

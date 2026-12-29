@@ -40,7 +40,8 @@ jobs:
       # target, which the sanitizer does not support. So the target is set
       # to the host of the nightly toolchain. With no inputs libFuzzer makes
       # inputs of at most 4096 bytes. `-max_len` raises that above the size
-      # limit of a player path (12288 bytes), so the `mrp` target reaches it.
+      # limit of a player path (12288 bytes). A 60 s run still stays far
+      # below it, so the `mrp` target makes the long paths itself.
       - name: Run each target for 60 s
         shell: bash
         run: |
