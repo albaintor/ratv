@@ -9,7 +9,7 @@
 //! whose closing bracket is followed by `;`. Not seen: a handle that is kept
 //! and never awaited, a spawn call that does not start its line, and a call
 //! under another name. A bracket in a string or in a comment inside the call
-//! counts as code.
+//! counts as code. Unit tests in `src/` are not checked.
 
 #![allow(clippy::unwrap_used)]
 
