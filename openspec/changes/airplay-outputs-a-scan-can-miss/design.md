@@ -43,8 +43,9 @@ target would get the first query again 100 ms after its answer.
 
 ### D2: An early round sends only the queries for missing records
 
-An early round after an answer that names no service sends nothing. The first query goes out
-again at the next round of the interval, 1 s after the one before. The maintainer agreed with this
+When a round of the interval is due before the early round, it takes its place and sends the first
+query too. An early round after an answer that names no service sends nothing. The first query goes
+out again at the next round of the interval, 1 s after the one before. The maintainer agreed with this
 in the review of pull request 34 (2026-12-29).
 
 ### D3: `pi` is the output UID only without `psi`

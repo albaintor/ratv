@@ -397,6 +397,38 @@ mod tests {
         assert_eq!(queries, 3);
     }
 
+    /// After an answer that names no service, the early round sends nothing.
+    /// The service query goes out again only with the next round of the resend
+    /// interval.
+    #[tokio::test]
+    async fn an_empty_answer_brings_no_early_service_query() {
+        let responder = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        // Shorter than the resend interval, and much longer than the time to
+        // the early round.
+        let options = ScanOptions {
+            timeout: Duration::from_millis(500),
+            targets: vec![responder.local_addr().unwrap()],
+            bind: (Ipv4Addr::LOCALHOST, 0).into(),
+            services: vec![ServiceKind::AirPlay],
+        };
+        let mut queries = Vec::new();
+        let answer = async {
+            let mut buf = [0u8; 1500];
+            loop {
+                let (n, from) = responder.recv_from(&mut buf).await.unwrap();
+                queries.push(buf[..n].to_vec());
+                let empty = Response::new().finish();
+                responder.send_to(&empty, from).await.unwrap();
+            }
+        };
+        let devices = tokio::select! {
+            devices = scan(&options) => devices.unwrap(),
+            () = answer => unreachable!("the responder does not end"),
+        };
+        assert_eq!(devices, []);
+        assert_eq!(queries, [query(&options.services)]);
+    }
+
     /// The service query is sent again while records of a device are missing.
     /// A device whose first answer was lost is then still found.
     #[tokio::test]

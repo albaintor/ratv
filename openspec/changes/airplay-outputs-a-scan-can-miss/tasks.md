@@ -8,7 +8,7 @@
 ## 2. Service query (no shared code with phase 1)
 
 - [x] 2.1 In `crates/ratv/src/discovery.rs`, a round of the 1 s interval sends the first query and then the queries for the missing records; an early round sends only the queries for the missing records
-- [x] 2.2 Unit test `service_query_repeats_while_records_are_missing` (fails without 2.1)
+- [x] 2.2 Unit tests `service_query_repeats_while_records_are_missing` and `an_empty_answer_brings_no_early_service_query` (both fail without 2.1)
 
 ## 3. Records
 
