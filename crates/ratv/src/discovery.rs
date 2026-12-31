@@ -423,7 +423,7 @@ mod tests {
         };
         let devices = tokio::select! {
             devices = scan(&options) => devices.unwrap(),
-            () = answer => unreachable!("the responder does not end"),
+            () = answer => panic!("the responder ended"),
         };
         assert_eq!(devices, []);
         assert_eq!(queries, [query(&options.services)]);
